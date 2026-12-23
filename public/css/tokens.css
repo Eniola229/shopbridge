@@ -1,0 +1,31 @@
+/* Pagezo design tokens. Colours are defined once, here. Nothing else hard-codes a brand colour. */
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/plus-jakarta-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/plus-jakarta-sans-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:800;font-display:swap;src:url(../fonts/plus-jakarta-sans-latin-800-normal.woff2) format("woff2")}
+
+:root{
+  --pz-navy:#0F172A;
+  --pz-coral:#FF6B5B;
+  --pz-coral-hover:#F2574A;
+  --pz-coral-text:#D93A2B;      /* link colour on light backgrounds */
+  --pz-surface:#F1F5F9;
+  --pz-dark-bg:#0B1120;
+  --pz-dark-surface:#111B30;
+  --pz-tint-1:#FFE9E6;
+  --pz-tint-2:#E6EEFB;
+  --pz-tint-3:#E4F4EC;
+  --pz-font-head:"Plus Jakarta Sans","Inter",system-ui,sans-serif;
+  --pz-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+
+/* Alerts: one look for the dashboards and the main website. Tints are see-through, so they suit light and dark. */
+.alert.alert{--pz-a:100,116,139;padding:.9rem 1.1rem;margin-bottom:1rem;color:var(--bs-body-color,inherit);background:rgba(var(--pz-a),.09);border:1px solid rgba(var(--pz-a),.28)!important;border-left:4px solid rgb(var(--pz-a))!important;border-radius:12px!important;box-shadow:0 2px 10px rgba(15,23,42,.05);line-height:1.5}
+.alert.alert-success{--pz-a:22,163,74}
+.alert.alert-danger{--pz-a:220,38,38}
+.alert.alert-warning{--pz-a:217,119,6}
+.alert.alert-info,.alert.alert-primary{--pz-a:37,99,235}
+.alert.alert svg{color:rgb(var(--pz-a));flex-shrink:0}
+.alert.alert a:not(.btn){color:inherit;font-weight:600;text-decoration:underline}
+.alert.alert ul{padding-left:1.1rem}
+.pz-alert-x{margin-left:auto;background:none;border:0;color:inherit;opacity:.6;font-size:1.3rem;line-height:1;cursor:pointer}
+.pz-alert-x:hover{opacity:1}

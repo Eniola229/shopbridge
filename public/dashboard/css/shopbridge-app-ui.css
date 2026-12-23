@@ -1,0 +1,171 @@
+/*
+ * Pagezo app UI (customer dashboard only). Loaded after pagezo-theme.css.
+ * Every rule is scoped to the customer area through the sidebar's data-area="app", so the admin panel keeps its own look.
+ */
+.wrapper:has(> #sidebar[data-area="app"]){--pz-canvas:#EEF0F7;--pz-panel:#fff;--pz-line2:#E6E9F2;--pz-radius:18px;--bs-border-radius:12px;--bs-border-radius-lg:16px}
+[data-bs-theme=dark] .wrapper:has(> #sidebar[data-area="app"]){--pz-canvas:#080D1A;--pz-panel:#0F172A;--pz-line2:#22304D}
+.wrapper:has(> #sidebar[data-area="app"]){background:var(--pz-canvas);padding:10px;gap:10px;min-height:100vh}
+.wrapper:has(> #sidebar[data-area="app"]) .main{background:var(--pz-panel);border-radius:26px;border:1px solid var(--pz-line2);box-shadow:0 8px 30px rgba(15,23,42,.05);min-height:calc(100vh - 20px)}
+.wrapper:has(> #sidebar[data-area="app"]) .navbar-bg{background:transparent!important;box-shadow:none;border-bottom:1px solid var(--pz-line2);border-radius:26px 26px 0 0;padding:.75rem 1.25rem}
+.wrapper:has(> #sidebar[data-area="app"]) .content{padding:1.75rem 1.75rem 1rem;background:transparent}
+.wrapper:has(> #sidebar[data-area="app"]) .footer{background:transparent;border-top:0}
+.wrapper:has(> #sidebar[data-area="app"]) .content h1.h3{font-size:2rem;letter-spacing:-.03em;font-weight:800;margin-bottom:1.25rem!important}
+
+/* Sidebar: light, airy, rounded items */
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar,.wrapper:has(> #sidebar[data-area="app"]) .sidebar-content{background:transparent!important}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar{border-right:0;min-width:250px;max-width:250px}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-brand{padding:1rem 1.1rem .75rem;color:var(--bs-body-color)}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-brand .pz-wordmark{font-size:1.35rem;color:var(--bs-body-color)}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-nav{padding:0 .75rem 1.5rem}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-header{color:var(--bs-secondary-color);font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;font-weight:700;padding:1.1rem .75rem .35rem;background:transparent}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-link,.wrapper:has(> #sidebar[data-area="app"]) a.sidebar-link{display:flex;align-items:center;gap:.7rem;color:var(--bs-body-color)!important;background:transparent!important;border-left:0;border-radius:12px;padding:.6rem .75rem;margin:2px 0;font-weight:500;font-size:.97rem}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-link .pz-icon,.wrapper:has(> #sidebar[data-area="app"]) .sidebar-link svg{width:1.25rem;height:1.25rem;color:var(--bs-secondary-color)}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-link span{margin:0!important}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-link:hover{background:var(--bs-tertiary-bg)!important}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-item.active>.sidebar-link,.wrapper:has(> #sidebar[data-area="app"]) .sidebar-item.active .sidebar-link:hover{background:var(--bs-tertiary-bg)!important;color:var(--bs-emphasis-color,#0F172A)!important;font-weight:700;box-shadow:inset 3px 0 0 var(--pz-coral)}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-item.active .sidebar-link svg{color:var(--pz-coral-text)}
+[data-bs-theme=dark] .wrapper:has(> #sidebar[data-area="app"]) .sidebar-item.active .sidebar-link svg{color:var(--pz-coral)}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-site{margin:.25rem .75rem .5rem;padding:.65rem .8rem;border-radius:14px;background:var(--bs-tertiary-bg);font-size:.85rem}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-site strong{display:block;font-size:.95rem}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-cta{margin:.5rem .75rem 0}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-cta .btn{width:100%;border-radius:14px;padding:.7rem 1rem;display:flex;align-items:center;justify-content:center;gap:.5rem}
+
+/* Cards, buttons, forms, tables, badges */
+.wrapper:has(> #sidebar[data-area="app"]) .card{background:var(--pz-panel);border:1px solid var(--pz-line2);border-radius:var(--pz-radius);box-shadow:none;margin-bottom:1.25rem}
+.wrapper:has(> #sidebar[data-area="app"]) .card-header{background:transparent;border-bottom:1px solid var(--pz-line2);padding:1rem 1.25rem}
+.wrapper:has(> #sidebar[data-area="app"]) .card-body{padding:1.25rem 1.35rem}
+.wrapper:has(> #sidebar[data-area="app"]) .btn{border-radius:12px;font-weight:600;padding:.5rem 1rem}
+.wrapper:has(> #sidebar[data-area="app"]) .btn-sm{padding:.3rem .75rem;border-radius:10px}
+.wrapper:has(> #sidebar[data-area="app"]) .btn-lg{padding:.8rem 1.5rem;border-radius:14px}
+.wrapper:has(> #sidebar[data-area="app"]) .btn-outline-secondary{--bs-btn-color:var(--bs-body-color);--bs-btn-border-color:var(--pz-line2);--bs-btn-hover-bg:var(--bs-tertiary-bg);--bs-btn-hover-color:var(--bs-body-color);--bs-btn-hover-border-color:var(--bs-border-color);--bs-btn-active-bg:var(--bs-tertiary-bg);--bs-btn-active-color:var(--bs-body-color)}
+.wrapper:has(> #sidebar[data-area="app"]) .btn-dark-pz{background:var(--pz-navy);color:#fff}
+.wrapper:has(> #sidebar[data-area="app"]) .form-control,.wrapper:has(> #sidebar[data-area="app"]) .form-select{border-radius:12px;border-color:var(--bs-border-color);padding:.6rem .85rem;background-color:var(--pz-panel)}
+.wrapper:has(> #sidebar[data-area="app"]) .form-control-sm,.wrapper:has(> #sidebar[data-area="app"]) .form-select-sm{padding:.3rem .6rem;border-radius:10px}
+.wrapper:has(> #sidebar[data-area="app"]) .form-label{font-weight:600;font-size:.92rem;margin-bottom:.35rem}
+.wrapper:has(> #sidebar[data-area="app"]) .form-text{font-size:.84rem}
+.wrapper:has(> #sidebar[data-area="app"]) .input-group>.form-control,.wrapper:has(> #sidebar[data-area="app"]) .input-group>.form-select{border-radius:12px 0 0 12px}
+.wrapper:has(> #sidebar[data-area="app"]) .input-group>.input-group-text:last-child{border-radius:0 12px 12px 0}
+.wrapper:has(> #sidebar[data-area="app"]) .table{--bs-table-bg:transparent}
+.wrapper:has(> #sidebar[data-area="app"]) .table>thead th{font-size:.74rem;text-transform:uppercase;letter-spacing:.06em;color:var(--bs-secondary-color);font-weight:700;border-bottom-color:var(--pz-line2);white-space:nowrap}
+.wrapper:has(> #sidebar[data-area="app"]) .table>:not(caption)>*>*{padding:.8rem .85rem;border-bottom-color:var(--pz-line2)}
+.wrapper:has(> #sidebar[data-area="app"]) .badge{border-radius:999px;font-weight:600;padding:.4em .75em}
+.wrapper:has(> #sidebar[data-area="app"]) .alert{border-radius:14px;border:0}
+.wrapper:has(> #sidebar[data-area="app"]) .nav-icon{border-radius:12px}
+.wrapper:has(> #sidebar[data-area="app"]) .nav-icon:hover{background:var(--bs-tertiary-bg)}
+.wrapper:has(> #sidebar[data-area="app"]) .dropdown-menu{border-radius:16px;border:1px solid var(--pz-line2);box-shadow:0 18px 50px rgba(15,23,42,.14);padding:.4rem}
+.wrapper:has(> #sidebar[data-area="app"]) .dropdown-item{border-radius:10px}
+.wrapper:has(> #sidebar[data-area="app"]) .modal-content{border-radius:22px;border:0}
+.wrapper:has(> #sidebar[data-area="app"]) details>summary{cursor:pointer}
+.wrapper:has(> #sidebar[data-area="app"]) .progress{border-radius:999px}
+
+/* Guided next step and stepper (dashboard) */
+.wrapper:has(> #sidebar[data-area="app"]) .pz-next{background:linear-gradient(120deg,var(--pz-tint-2),var(--pz-tint-1));border:0;border-radius:24px;padding:1.75rem;margin-bottom:1.25rem;display:flex;gap:1.5rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+[data-bs-theme=dark] .wrapper:has(> #sidebar[data-area="app"]) .pz-next{background:linear-gradient(120deg,#16233E,#2A1A1C)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-next-eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--bs-secondary-color)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-next h2{font-size:1.7rem;margin:.2rem 0 .35rem;letter-spacing:-.025em}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-next p{margin:0;max-width:560px;color:var(--bs-secondary-color)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-next .btn{font-size:1.05rem;padding:.75rem 1.5rem;border-radius:14px}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.5rem;list-style:none;padding:0;margin:0 0 1.5rem}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.4rem;font-size:.82rem;font-weight:600;color:var(--bs-secondary-color);position:relative}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li::before{content:"";position:absolute;top:17px;left:-50%;width:100%;height:3px;background:var(--pz-line2);z-index:0}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li:first-child::before{display:none}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper .dot{width:36px;height:36px;border-radius:50%;background:var(--bs-tertiary-bg);border:2px solid var(--pz-line2);display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper .dot svg{width:18px;height:18px}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li.done{color:var(--bs-body-color)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li.done::before{background:var(--pz-coral)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li.done .dot{background:var(--pz-coral);border-color:var(--pz-coral);color:var(--pz-navy)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li.current{color:var(--bs-body-color)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li.current::before{background:var(--pz-coral)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li.current .dot{border-color:var(--pz-coral);background:var(--pz-panel);box-shadow:0 0 0 5px rgba(255,107,91,.2)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper a{color:inherit;text-decoration:none}
+@media (max-width:700px){.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:1rem}.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li:nth-child(4)::before{display:none}}
+
+/* My sites */
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-bottom:1.5rem}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create a{display:flex;flex-direction:column;gap:.4rem;padding:1.25rem;border-radius:20px;border:1px solid var(--pz-line2);text-decoration:none;color:var(--bs-body-color);background:var(--pz-panel);transition:transform .15s,border-color .15s}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create a:hover{transform:translateY(-2px);border-color:var(--pz-coral)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create a.primary{background:var(--pz-navy);color:#fff;border-color:var(--pz-navy)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create a.primary span{color:#CBD5E1}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create svg{width:26px;height:26px}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create strong{font-size:1.1rem;font-family:var(--pz-font-head)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create span{color:var(--bs-secondary-color);font-size:.9rem}
+@media (max-width:800px){.wrapper:has(> #sidebar[data-area="app"]) .pz-create{grid-template-columns:1fr}}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-site-card .card-body{display:flex;flex-direction:column;gap:.35rem}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-site-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+.wrapper:has(> #sidebar[data-area="app"]) .tpl-card{background:var(--pz-panel);border-color:var(--pz-line2);border-radius:16px}
+.wrapper:has(> #sidebar[data-area="app"]) .tpl-card.sel{border-color:var(--pz-coral);box-shadow:0 0 0 3px rgba(255,107,91,.2)}
+.wrapper:has(> #sidebar[data-area="app"]) .create-bar{background:var(--pz-panel);border-top-color:var(--pz-line2)}
+
+@media (max-width:991.98px){
+  .wrapper:has(> #sidebar[data-area="app"]){padding:0;gap:0}
+  .wrapper:has(> #sidebar[data-area="app"]) .main{border-radius:0;border:0;min-height:100vh}
+  .wrapper:has(> #sidebar[data-area="app"]) .navbar-bg{border-radius:0;padding:.6rem .9rem}
+  .wrapper:has(> #sidebar[data-area="app"]) .content{padding:1.1rem .9rem .5rem}
+  .wrapper:has(> #sidebar[data-area="app"]) .content h1.h3{font-size:1.55rem}
+  .wrapper:has(> #sidebar[data-area="app"]) .sidebar{background:var(--pz-panel)!important;min-width:270px}
+}
+
+/* ===== Friendly layer (v3): next-step strip, quick actions, Pip, gentle motion ===== */
+@keyframes pzu-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pzu-pulse{0%,100%{box-shadow:0 0 0 4px rgba(255,107,91,.22)}50%{box-shadow:0 0 0 9px rgba(255,107,91,.06)}}
+@keyframes pzu-pop{0%{transform:scale(.5)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.wrapper:has(> #sidebar[data-area="app"]) .main{background:linear-gradient(180deg,var(--pz-tint-2) 0,transparent 340px) no-repeat}
+[data-bs-theme=dark] .wrapper:has(> #sidebar[data-area="app"]) .main{background:linear-gradient(180deg,#121C36 0,transparent 340px) no-repeat}
+.wrapper:has(> #sidebar[data-area="app"]) .content > .container-fluid > *{animation:pzu-rise .55s both cubic-bezier(.2,.8,.2,1)}
+.wrapper:has(> #sidebar[data-area="app"]) .content > .container-fluid > *:nth-child(2){animation-delay:.06s}
+.wrapper:has(> #sidebar[data-area="app"]) .content > .container-fluid > *:nth-child(3){animation-delay:.12s}
+.wrapper:has(> #sidebar[data-area="app"]) .content > .container-fluid > *:nth-child(4){animation-delay:.18s}
+.wrapper:has(> #sidebar[data-area="app"]) .content > .container-fluid > *:nth-child(n+5){animation-delay:.24s}
+.wrapper:has(> #sidebar[data-area="app"]) .card{transition:transform .22s cubic-bezier(.3,1.4,.5,1),box-shadow .22s,border-color .2s}
+.wrapper:has(> #sidebar[data-area="app"]) .row .card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(15,23,42,.10)}
+.wrapper:has(> #sidebar[data-area="app"]) .btn{transition:transform .16s cubic-bezier(.3,1.6,.5,1),background-color .15s,box-shadow .2s}
+.wrapper:has(> #sidebar[data-area="app"]) .btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(255,107,91,.35)}
+.wrapper:has(> #sidebar[data-area="app"]) .btn:active{transform:scale(.97)}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-link{transition:transform .18s,background-color .15s}
+.wrapper:has(> #sidebar[data-area="app"]) .sidebar-link:hover{transform:translateX(4px)}
+
+/* "Your next step" strip shown on every page until the first site is live */
+.wrapper:has(> #sidebar[data-area="app"]) .pz-strip{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;background:linear-gradient(110deg,var(--pz-tint-1),var(--pz-tint-2));border-radius:18px;padding:.7rem 1rem;margin-bottom:1.25rem}
+[data-bs-theme=dark] .wrapper:has(> #sidebar[data-area="app"]) .pz-strip{background:linear-gradient(110deg,#2A1A1C,#16233E)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-strip > div{flex:1;min-width:200px;display:flex;flex-direction:column;line-height:1.3}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-strip span{color:var(--bs-secondary-color);font-size:.9rem}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-strip .btn{border-radius:12px}
+
+/* Dashboard: Pip beside the next step */
+.wrapper:has(> #sidebar[data-area="app"]) .pz-next{display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;position:relative;overflow:hidden}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-next-pip{flex:none}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-next > div{flex:1;min-width:220px}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-next > .btn,.wrapper:has(> #sidebar[data-area="app"]) .pz-next > a.btn{animation:pzu-pulse 2.4s infinite}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li.current .dot{animation:pzu-pulse 2.2s infinite}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper li.done .dot{animation:pzu-pop .5s both}
+
+/* Quick actions */
+.wrapper:has(> #sidebar[data-area="app"]) .pz-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin:0 0 1.5rem}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-quick a{display:flex;flex-direction:column;gap:.25rem;padding:1.1rem 1.2rem;border-radius:20px;border:1px solid var(--pz-line2);background:var(--pz-panel);color:inherit;text-decoration:none;transition:transform .22s cubic-bezier(.3,1.5,.5,1),border-color .15s,box-shadow .2s;animation:pzu-rise .6s both}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-quick a:nth-child(2){animation-delay:.07s}.wrapper:has(> #sidebar[data-area="app"]) .pz-quick a:nth-child(3){animation-delay:.14s}.wrapper:has(> #sidebar[data-area="app"]) .pz-quick a:nth-child(4){animation-delay:.21s}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-quick a:hover{transform:translateY(-5px) rotate(-.6deg);border-color:var(--pz-coral);box-shadow:0 14px 30px rgba(15,23,42,.12)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-quick svg{width:26px;height:26px;color:var(--pz-coral);margin-bottom:.2rem;transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-quick a:hover svg{transform:scale(1.2) rotate(-8deg)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-quick strong{font-family:var(--pz-font-head);font-size:1.02rem}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-quick span{color:var(--bs-secondary-color);font-size:.88rem;line-height:1.35}
+@media (max-width:1100px){.wrapper:has(> #sidebar[data-area="app"]) .pz-quick{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.wrapper:has(> #sidebar[data-area="app"]) .pz-quick{grid-template-columns:1fr}}
+
+/* Three ways to start (My sites): numbered and bouncy */
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create{counter-reset:way}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create a{position:relative;counter-increment:way;transition:transform .22s cubic-bezier(.3,1.5,.5,1),border-color .15s,box-shadow .2s}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create a:hover{transform:translateY(-5px);box-shadow:0 14px 30px rgba(15,23,42,.14)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create a::after{content:"Way " counter(way);position:absolute;right:14px;top:12px;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.55}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-create a:hover svg{animation:pzu-pop .4s both}
+
+/* Sidebar: Pip help card */
+.wrapper:has(> #sidebar[data-area="app"]) .pz-side-help{display:flex;align-items:center;gap:.6rem;width:calc(100% - 1.5rem);margin:1rem .75rem;padding:.6rem .8rem;border:0;border-radius:18px;text-align:left;color:inherit;cursor:pointer;background:linear-gradient(120deg,var(--pz-tint-1),var(--pz-tint-2));transition:transform .2s cubic-bezier(.3,1.5,.5,1)}
+[data-bs-theme=dark] .wrapper:has(> #sidebar[data-area="app"]) .pz-side-help{background:linear-gradient(120deg,#2A1A1C,#16233E)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-side-help:hover{transform:translateY(-3px)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-side-help span{display:flex;flex-direction:column;line-height:1.25;font-size:.9rem}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-side-help small{color:var(--bs-secondary-color)}
+.wrapper:has(> #sidebar[data-area="app"]) .pz-side-help .pz-mascot{flex:none}
+
+@media (prefers-reduced-motion:reduce){
+  .wrapper:has(> #sidebar[data-area="app"]) *{animation:none!important;transition:none!important}
+}

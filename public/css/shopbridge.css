@@ -1,0 +1,8 @@
+/* Small additions on top of the Pagezo styles. */
+.wrapper:has(> #sidebar[data-area="app"]) .pz-stepper{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+@media (max-width:480px){
+  .pz-header .pz-pill{gap:6px;padding-left:12px;padding-right:8px}
+  .pz-header .pz-wordmark{font-size:1.05rem}
+  .pz-header .pz-actions .pz-btn-primary{padding:8px 12px;font-size:.9rem}
+  .pz-header .pz-actions .pz-btn-primary svg{display:none}
+}

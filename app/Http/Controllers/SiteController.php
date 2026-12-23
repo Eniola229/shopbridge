@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Support\Brand;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+
+class SiteController extends Controller
+{
+    private function content(): array
+    {
+        return require resource_path('content/marketing.php');
+    }
+
+    private function page(string $view, string $title, string $description, array $data = [])
+    {
+        return view($view, ['c' => $this->content(), 'title' => $title, 'description' => $description] + $data);
+    }
+
+    public function home()
+    {
+        return $this->page('site.home', Brand::name().': sell through conversations', $this->content()['hero']['sub'], ['home' => true, 'plans' => require resource_path('content/plans.php')]);
+    }
+
+    public function features()
+    {
+        return $this->page('site.features', 'Features', 'What Shopbridge does for your business.');
+    }
+
+    public function feature(string $slug)
+    {
+        $f = $this->content()['features'][$slug] ?? abort(404);
+
+        return $this->page('site.feature', $f['title'], $f['intro'], ['f' => $f, 'slug' => $slug]);
+    }
+
+    public function pricing(Request $request)
+    {
+        return $this->page('site.pricing', 'Pricing', 'Plans and prices.', [
+            'plans' => require resource_path('content/plans.php'),
+            'interval' => $request->query('interval') === 'year' ? 'year' : 'month',
+        ]);
+    }
+
+    public function help()
+    {
+        return $this->page('site.help', 'Help', 'Answers to common questions.');
+    }
+
+    public function legal(string $slug)
+    {
+        $doc = (require resource_path('content/legal.php'))[$slug] ?? abort(404);
+
+        return $this->page('site.legal', $doc['title'], $doc['title'], ['doc' => $doc]);
+    }
+
+    public function contact()
+    {
+        return $this->page('site.contact', 'Contact', 'Write to us.');
+    }
+
+    public function send(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:190'],
+            'subject' => ['nullable', 'string', 'max:150'],
+            'message' => ['required', 'string', 'max:5000'],
+            'website' => ['prohibited'],
+        ]);
+
+        Mail::to(Brand::supportEmail())->queue(new \App\Mail\ContactMail($data['name'], $data['email'], $data['subject'] ?? 'Website message', $data['message']));
+
+        return back()->with('status', 'Thank you. Your message is on its way and we will reply by email.');
+    }
+
+    public function sitemap()
+    {
+        $c = $this->content();
+        $urls = [route('home'), route('features'), route('pricing'), route('help'), route('contact')];
+        foreach (array_keys($c['features']) as $slug) {
+            $urls[] = route('feature', $slug);
+        }
+
+        return response()->view('site.sitemap', ['urls' => $urls])->header('Content-Type', 'application/xml');
+    }
+}

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    @include('layouts.head')
+    @if ($area === 'app')<link rel="stylesheet" href="{{ asset('css/pz-delight.css') }}?v=2">@endif
+    <link rel="stylesheet" href="{{ asset('css/shopbridge.css') }}">
+    <title>@yield('title', 'Overview') | {{ config('shopbridge.name') }}</title>
+</head>
+<body>
+<div class="wrapper">
+    <x-sidebar :area="$area" />
+    <div class="main">
+        <x-topbar :area="$area" />
+        <main class="content reveal-cards">
+            <div class="container-fluid p-0">
+                <h1 class="h3 mb-3">@yield('heading', View::yieldContent('title'))</h1>
+                <x-alerts />
+                @yield('content')
+            </div>
+        </main>
+        <footer class="footer reveal">
+            <div class="container-fluid"><div class="row text-body-secondary"><div class="col-12 text-start">
+                <p class="mb-0">&copy; {{ date('Y') }} {{ config('shopbridge.name') }}</p>
+            </div></div></div>
+        </footer>
+    </div>
+</div>
+@stack('scripts')
+@if ($area === 'app')
+<script src="{{ asset('js/pz-delight.js') }}" defer></script>
+@endif
+</body>
+</html>
