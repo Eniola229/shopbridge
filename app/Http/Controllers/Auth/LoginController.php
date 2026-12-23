@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
+use App\Services\SignIn;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -16,12 +18,9 @@ class LoginController extends Controller
         return view('auth.login');
     }
 
-    public function store(Request $request)
+    public function store(LoginRequest $request, SignIn $signIn)
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
+        $credentials = $request->validated();
 
         $user = User::where('email', strtolower($credentials['email']))->first();
 
@@ -38,12 +37,7 @@ class LoginController extends Controller
             ]);
         }
 
-        Auth::guard('web')->login($user, $request->boolean('remember'));
-        $request->session()->regenerate();
-
-        $user->forceFill(['last_login_at' => now(), 'last_login_ip' => $request->ip()])->save();
-
-        return redirect()->intended(route('app.dashboard'));
+        return $signIn->start($request, $user, $request->boolean('remember'));
     }
 
     public function destroy(Request $request)

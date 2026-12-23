@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Product;
 use App\Models\Upload;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -10,7 +11,9 @@ class ProductRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // the business scope on Product already limits which rows can be reached
+        $product = $this->route('product');
+
+        return $product ? $this->user()->can('update', $product) : $this->user()->can('create', Product::class);
     }
 
     public function rules(): array
@@ -28,12 +31,20 @@ class ProductRequest extends FormRequest
             'stock' => ['nullable', 'integer', 'min:0', 'max:10000000'],
             'low_stock' => ['nullable', 'integer', 'min:0', 'max:10000000'],
             'images' => ['nullable', 'array', 'max:8'],
-            'images.*' => ['string', Rule::in(Upload::whereNotNull('verified_at')->pluck('r2_key'))],
+            'images.*' => ['string', Rule::in(Upload::where('purpose', 'product')->whereNotNull('verified_at')->pluck('r2_key'))],
             'variants' => ['nullable', 'array', 'max:100'],
+            'variants.*.id' => ['nullable', 'string', 'max:120'],
+            'variants.*.stock_was' => ['nullable', 'integer', 'min:0'],
+            'stock_was' => ['nullable', 'integer', 'min:0'],
             'variants.*.name' => ['required', 'string', 'max:120', 'distinct'],
             'variants.*.price' => ['nullable', ...$money],
             'variants.*.stock' => ['nullable', 'integer', 'min:0'],
             'status' => ['required', Rule::in(['draft', 'active'])],
+            'type' => ['required', Rule::in(['physical', 'digital'])],
+            'weight_grams' => ['nullable', 'integer', 'min:0', 'max:10000000'],
+            'length_cm' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'width_cm' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'height_cm' => ['nullable', 'integer', 'min:0', 'max:100000'],
         ];
     }
 
@@ -59,11 +70,15 @@ class ProductRequest extends FormRequest
             'low_stock' => $d['low_stock'] ?? null,
             'images' => array_values($d['images'] ?? []),
             'variants' => array_values(array_map(fn ($v) => [
+                'id' => ($v['id'] ?? null) ?: (string) \Illuminate\Support\Str::uuid(),
                 'name' => $v['name'],
                 'price_minor' => $minor($v['price'] ?? null),
                 'stock' => isset($v['stock']) ? (int) $v['stock'] : null,
             ], $d['variants'] ?? [])),
             'status' => $d['status'],
+            'type' => $d['type'],
+            // A digital product has nothing to weigh or measure.
+            ...collect(['weight_grams', 'length_cm', 'width_cm', 'height_cm'])->mapWithKeys(fn ($k) => [$k => $d['type'] === 'digital' ? null : ($d[$k] ?? null)])->all(),
         ];
     }
 }

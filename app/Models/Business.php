@@ -11,4 +11,17 @@ class Business extends Model
     use HasUuids, SoftDeletes;
 
     protected $guarded = [];
+
+    /** @return array<string, float> country code (or * for everywhere else) => percent */
+    public function taxRates(): array
+    {
+        return json_decode((string) $this->tax_rates, true) ?: [];
+    }
+
+    public function taxPercent(?string $country): float
+    {
+        $rates = $this->taxRates();
+
+        return (float) ($rates[strtoupper((string) $country)] ?? $rates['*'] ?? 0);
+    }
 }

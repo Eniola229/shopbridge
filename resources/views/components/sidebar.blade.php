@@ -11,7 +11,7 @@
 <nav id="sidebar" data-area="{{ $area }}" class="sidebar js-sidebar offcanvas-lg offcanvas-start" aria-label="Main menu">
     <div class="sidebar-content js-simplebar">
         <a class="sidebar-brand" href="{{ route($area === 'admin' ? 'admin.dashboard' : 'app.dashboard') }}"><x-brand :on="$area === 'app' ? 'auto' : 'dark'" /></a>
-       @if ($area === 'app')<div class="sidebar-cta"><a class="btn btn-primary" href="{{ route('app.products.create') }}"><x-icon name="plus" /> Add a product</a></div>@endif
+       @if ($area === 'app' && auth('web')->user()?->canManageProducts())<div class="sidebar-cta"><a class="btn btn-primary" href="{{ route('app.products.create') }}"><x-icon name="plus" /> Add a product</a></div>@endif
         <ul class="sidebar-nav">
             @foreach ($items as $item)
                 @if (isset($item['header']))

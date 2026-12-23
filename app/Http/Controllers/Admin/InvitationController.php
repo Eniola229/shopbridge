@@ -3,11 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\AcceptInvitationRequest;
 use App\Models\Admin;
 use App\Models\AdminInvitation;
 use App\Services\AuditLogger;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rules\Password;
 
 class InvitationController extends Controller
 {
@@ -20,12 +19,10 @@ class InvitationController extends Controller
             : response()->view('admin.auth.invite-invalid', [], 410);
     }
 
-    public function accept(Request $request, string $token)
+    public function accept(AcceptInvitationRequest $request, string $token)
     {
         $invitation = AdminInvitation::findUsable($token);
         abort_unless($invitation, 410);
-
-        $request->validate(['password' => ['required', 'confirmed', Password::defaults()]]);
 
         if (Admin::where('email', $invitation->email)->exists()) {
             return redirect()->route('admin.login')->withErrors(['email' => 'An admin with this email already exists. Log in instead.']);

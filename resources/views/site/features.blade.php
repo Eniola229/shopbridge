@@ -1,6 +1,7 @@
 @extends('layouts.site')
 @section('content')
 <section class="pz-section pz-wrap pz-center"><span class="pz-chip"><x-icon name="layers" /> Features</span><h1>Everything to sell through conversations</h1><p class="pz-lead">Products, orders, chat and promotion, released in stages.</p></section>
+@include('partials.channels')
 <section class="pz-wrap">
   @foreach ($c['panels'] as $p)
     <div class="pz-panel pz-reveal t{{ $p['tint'] }}"><h2>{{ $p['title'] }}</h2><p class="pz-lead">{{ $p['lead'] }}</p><a class="pz-btn pz-btn-dark" href="{{ route('feature', $p['slug']) }}">See how it works</a></div>

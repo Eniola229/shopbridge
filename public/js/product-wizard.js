@@ -5,7 +5,6 @@
   var steps = [].slice.call(form.querySelectorAll('[data-step]'));
   var dots = [].slice.call(document.querySelectorAll('#wz-progress li'));
   var back = document.getElementById('back'), next = document.getElementById('next'), save = document.getElementById('save');
-  var token = document.querySelector('meta[name=csrf-token]').content;
   var current = 0, uploading = 0;
 
   function field(id) { return document.getElementById(id); }
@@ -41,7 +40,7 @@
     var rows = [
       ['Name', field('name').value], ['Category', field('category').value || 'None'], ['SKU', field('sku').value || 'None'],
       ['Photos', form.querySelectorAll('[data-photo]').length], ['Price', field('price').value], ['Old price', field('compare_at').value || 'None'],
-      ['Stock', field('stock').value === '' ? 'Not tracked' : field('stock').value], ['Options', form.querySelectorAll('[data-variant]').length]
+      ['Stock', field('stock').value === '' ? 'Not tracked' : field('stock').value], ['Options', form.querySelectorAll('[data-variant]').length], ['Type', field('type').value], ['Weight (g)', field('weight_grams').value || 'None']
     ];
     var box = field('review');
     box.textContent = '';
@@ -59,8 +58,13 @@
     if (e.key === 'Enter' && e.target.tagName === 'INPUT' && current < steps.length - 1) { e.preventDefault(); go(current + 1); }
   });
   form.addEventListener('submit', function (e) {
-    for (var i = 0; i < steps.length; i++) { if (!valid(i)) { e.preventDefault(); return; } }
     if (uploading) { e.preventDefault(); return; }
+    // A draft only needs a name and a price.
+    if (e.submitter && e.submitter.id === 'draft') {
+      if (!field('name').value.trim() || !field('price').value) { e.preventDefault(); show(field('name').value.trim() ? 2 : 0); }
+      return;
+    }
+    for (var i = 0; i < steps.length; i++) { if (!valid(i)) { e.preventDefault(); return; } }
     save.disabled = true;
   });
 
@@ -80,11 +84,7 @@
     if (b) b.closest('[data-variant],[data-photo]').remove();
   });
 
-  // Photos: ask for a signed link, send the file to R2, then let the server check it.
-  function post(url, body) {
-    return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.message || 'Upload failed.'); return j; }); });
-  }
+  // Photos
   function add(key, url) {
     var f = document.createElement('figure'); f.className = 'm-0 text-center'; f.setAttribute('data-photo', '');
     var img = document.createElement('img'); img.src = url; img.alt = ''; img.className = 'rounded-3 border d-block mb-1'; img.style.cssText = 'width:104px;height:104px;object-fit:cover';
@@ -98,15 +98,16 @@
     this.value = '';
     list.forEach(function (file) {
       uploading++; next.disabled = true; status.textContent = 'Uploading...';
-      var id;
-      post(form.dataset.presign, { type: file.type, size: file.size })
-        .then(function (p) { id = p.id; return fetch(p.url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file }); })
-        .then(function (r) { if (!r.ok) throw new Error('Storage refused the file.'); return post(form.dataset.complete, { id: id }); })
+      window.sbUpload(file, { presign: form.dataset.presign, complete: form.dataset.complete }, 'product')
         .then(function (done) { add(done.key, done.url); status.textContent = 'Uploaded.'; })
         .catch(function (err) { status.textContent = file.name + ': ' + err.message; })
         .then(function () { uploading--; if (!uploading) next.disabled = false; });
     });
   });
+
+  function sizes() { field('size').hidden = field('type').value === 'digital'; }
+  field('type').addEventListener('change', sizes);
+  sizes();
 
   show(0);
 })();

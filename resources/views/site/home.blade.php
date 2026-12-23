@@ -7,6 +7,7 @@
   <span class="pz-chip pz-rise"><x-icon name="sparkles" /> {{ $h['chip'] ?? 'Sell where your customers chat' }}</span>
   <h1 class="pz-rise" style="--i:1">{!! str_replace(e($h['em'] ?? ''), '<em>'.e($h['em'] ?? '').'</em>', e($h['title'])) !!}</h1>
   <p class="pz-lead pz-center pz-hero-sub-text pz-rise" style="--i:2">{{ $h['sub'] }}</p>
+  @include('partials.channels', ['iconsOnly' => true])
   <form class="pz-prompt pz-rise" style="--i:3" method="GET" action="{{ route('register') }}">
     <div class="pz-prompt-pip" aria-hidden="true"><span class="pz-bubble">{{ $h['pip'] ?? 'Start here!' }}</span><x-mascot :size="70" mood="wave" /></div>
     <label class="pz-sr" for="hero-prompt">What do you sell?</label>
@@ -45,6 +46,8 @@
   <div class="pz-hero-media pz-pop" style="--i:8"><x-media slot_key="home.hero_media" tint="2" label="Selling with {{ \App\Support\Brand::name() }}" /></div>
 </div>
 </section>
+
+@include('partials.channels')
 
 @if (! empty($c['simple']))
 <section class="pz-simple pz-reveal"><p>{!! $c['simple'] !!}</p></section>

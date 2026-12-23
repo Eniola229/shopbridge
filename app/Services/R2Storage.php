@@ -7,6 +7,22 @@ class R2Storage
 {
     private ?object $client = null;
 
+    private ?string $useBucket = null;
+
+    /** The same storage, pointed at the bucket that has no public address. */
+    public function private(): static
+    {
+        $copy = clone $this;
+        $copy->useBucket = (string) config('r2.private_bucket');
+
+        return $copy;
+    }
+
+    private function bucket(): string
+    {
+        return $this->useBucket ?? (string) config('r2.bucket');
+    }
+
     public function configured(): bool
     {
         return class_exists(\Aws\S3\S3Client::class)
@@ -26,7 +42,7 @@ class R2Storage
 
     public function presignPut(string $key, string $contentType): string
     {
-        $cmd = $this->client()->getCommand('PutObject', ['Bucket' => config('r2.bucket'), 'Key' => $key, 'ContentType' => $contentType]);
+        $cmd = $this->client()->getCommand('PutObject', ['Bucket' => $this->bucket(), 'Key' => $key, 'ContentType' => $contentType]);
 
         return (string) $this->client()->createPresignedRequest($cmd, '+'.config('r2.presign_minutes').' minutes')->getUri();
     }
@@ -34,7 +50,7 @@ class R2Storage
     /** Short-lived read URL for protected downloads (never for public media). */
     public function presignGet(string $key, int $minutes = 10): string
     {
-        $cmd = $this->client()->getCommand('GetObject', ['Bucket' => config('r2.bucket'), 'Key' => $key]);
+        $cmd = $this->client()->getCommand('GetObject', ['Bucket' => $this->bucket(), 'Key' => $key]);
 
         return (string) $this->client()->createPresignedRequest($cmd, '+'.$minutes.' minutes')->getUri();
     }
@@ -43,7 +59,7 @@ class R2Storage
     public function presignDownload(string $key, string $filename, int $minutes = 10): string
     {
         $cmd = $this->client()->getCommand('GetObject', [
-            'Bucket' => config('r2.bucket'), 'Key' => $key,
+            'Bucket' => $this->bucket(), 'Key' => $key,
             'ResponseContentDisposition' => 'attachment; filename="'.$filename.'"',
         ]);
 
@@ -54,7 +70,7 @@ class R2Storage
     public function head(string $key): ?array
     {
         try {
-            $r = $this->client()->headObject(['Bucket' => config('r2.bucket'), 'Key' => $key]);
+            $r = $this->client()->headObject(['Bucket' => $this->bucket(), 'Key' => $key]);
 
             return ['size' => (int) $r['ContentLength'], 'type' => (string) $r['ContentType']];
         } catch (\Aws\Exception\AwsException $e) {
@@ -64,17 +80,51 @@ class R2Storage
 
     public function get(string $key): string
     {
-        return (string) $this->client()->getObject(['Bucket' => config('r2.bucket'), 'Key' => $key])['Body'];
+        return (string) $this->client()->getObject(['Bucket' => $this->bucket(), 'Key' => $key])['Body'];
+    }
+
+    public function createMultipart(string $key, string $contentType): string
+    {
+        return (string) $this->client()->createMultipartUpload(['Bucket' => $this->bucket(), 'Key' => $key, 'ContentType' => $contentType])['UploadId'];
+    }
+
+    public function presignPart(string $key, string $uploadId, int $number): string
+    {
+        $cmd = $this->client()->getCommand('UploadPart', ['Bucket' => $this->bucket(), 'Key' => $key, 'UploadId' => $uploadId, 'PartNumber' => $number]);
+
+        return (string) $this->client()->createPresignedRequest($cmd, '+'.config('r2.presign_minutes').' minutes')->getUri();
+    }
+
+    /** We ask R2 which parts arrived, so the browser never has to read any response header. */
+    public function completeMultipart(string $key, string $uploadId): void
+    {
+        $listed = $this->client()->listParts(['Bucket' => $this->bucket(), 'Key' => $key, 'UploadId' => $uploadId])['Parts'] ?? [];
+        $parts = array_map(fn ($p) => ['PartNumber' => (int) $p['PartNumber'], 'ETag' => $p['ETag']], $listed);
+
+        $this->client()->completeMultipartUpload([
+            'Bucket' => $this->bucket(), 'Key' => $key, 'UploadId' => $uploadId, 'MultipartUpload' => ['Parts' => $parts],
+        ]);
+    }
+
+    public function abortMultipart(string $key, string $uploadId): void
+    {
+        $this->client()->abortMultipartUpload(['Bucket' => $this->bucket(), 'Key' => $key, 'UploadId' => $uploadId]);
+    }
+
+    /** Enough of the file to work out its real type without downloading all of it. */
+    public function firstBytes(string $key, int $length = 8192): string
+    {
+        return (string) $this->client()->getObject(['Bucket' => $this->bucket(), 'Key' => $key, 'Range' => 'bytes=0-'.($length - 1)])['Body'];
     }
 
     public function put(string $key, string $body, string $contentType): void
     {
-        $this->client()->putObject(['Bucket' => config('r2.bucket'), 'Key' => $key, 'Body' => $body, 'ContentType' => $contentType]);
+        $this->client()->putObject(['Bucket' => $this->bucket(), 'Key' => $key, 'Body' => $body, 'ContentType' => $contentType]);
     }
 
     public function delete(string $key): void
     {
-        $this->client()->deleteObject(['Bucket' => config('r2.bucket'), 'Key' => $key]);
+        $this->client()->deleteObject(['Bucket' => $this->bucket(), 'Key' => $key]);
     }
 
     /** Write, read back and delete a small test file. Returns null when fine, else a plain message. */

@@ -15,6 +15,9 @@
             <div class="container-fluid p-0">
                 <h1 class="h3 mb-3">@yield('heading', View::yieldContent('title'))</h1>
                 <x-alerts />
+                @if (session('impersonator'))
+                <form method="POST" action="{{ route('impersonate.stop') }}" class="alert alert-warning d-flex justify-content-between align-items-center">@csrf<span>Viewing as {{ auth('web')->user()?->email }}. Changes are turned off.</span><button class="btn btn-sm btn-dark">Stop</button></form>
+                @endif
                 @yield('content')
             </div>
         </main>

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Mail\WelcomeMail;
+use App\Models\LegalAcceptance;
 use App\Models\User;
+use App\Services\SignIn;
 use App\Services\AuditLogger;
 use App\Support\VisitorCountry;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 
@@ -47,11 +49,15 @@ class GoogleController extends Controller
                 if (! $user->email_verified_at) {
                     $user->forceFill(['password' => null, 'remember_token' => null]);
                 }
+                $wasUnverified = ! $user->email_verified_at;
                 $user->forceFill([
                     'google_id' => $google->getId(),
                     'email_verified_at' => $user->email_verified_at ?? now(),
                 ])->save();
                 AuditLogger::log('user.google_linked', $user);
+                if ($wasUnverified) {
+                    WelcomeMail::sendTo($user);
+                }
             } else {
                 $country = VisitorCountry::fromRequest($request);
                 $user = User::create([
@@ -63,7 +69,9 @@ class GoogleController extends Controller
                     'display_currency' => VisitorCountry::currency($country),
                     'terms_accepted_at' => now(),
                 ]);
+                LegalAcceptance::record($user, $request->ip());
                 AuditLogger::log('user.registered', $user, [], ['method' => 'google']);
+                WelcomeMail::sendTo($user);
             }
         }
 
@@ -73,10 +81,6 @@ class GoogleController extends Controller
             ]);
         }
 
-        Auth::guard('web')->login($user, true);
-        $request->session()->regenerate();
-        $user->forceFill(['last_login_at' => now(), 'last_login_ip' => $request->ip()])->save();
-
-        return redirect()->intended(route('app.dashboard'));
+        return app(SignIn::class)->start($request, $user, true);
     }
 }

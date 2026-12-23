@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
-use App\Models\Admin;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use PragmaRX\Google2FA\Google2FA;
@@ -27,9 +27,9 @@ class TwoFactor
         return $this->engine->generateSecretKey(32);
     }
 
-    public function qrSvg(Admin $admin, string $secret): string
+    public function qrSvg(string $email, string $secret, string $issuer): string
     {
-        $url = $this->engine->getQRCodeUrl(config('shopbridge.admin.issuer'), $admin->email, $secret);
+        $url = $this->engine->getQRCodeUrl($issuer, $email, $secret);
         $writer = new Writer(new ImageRenderer(new RendererStyle(200, 1), new SvgImageBackEnd()));
 
         return $writer->writeString($url);
@@ -54,15 +54,15 @@ class TwoFactor
     }
 
     /** Uses up one recovery code if it matches. Returns true when it did. */
-    public function useRecoveryCode(Admin $admin, string $code): bool
+    public function useRecoveryCode(Model $account, string $code): bool
     {
         $code = Str::lower(trim($code));
-        $hashes = $admin->two_factor_recovery_codes ?? [];
+        $hashes = $account->two_factor_recovery_codes ?? [];
 
         foreach ($hashes as $i => $hash) {
             if (Hash::check($code, $hash)) {
                 unset($hashes[$i]);
-                $admin->forceFill(['two_factor_recovery_codes' => array_values($hashes)])->save();
+                $account->forceFill(['two_factor_recovery_codes' => array_values($hashes)])->save();
 
                 return true;
             }

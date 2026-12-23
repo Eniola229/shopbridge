@@ -29,17 +29,17 @@ class Brand
 
     public static function logo(string $kind = 'light'): ?string
     {
-        return null; // The wordmark is shown until a final logo is supplied.
+        return Media::get('brand.logo_'.$kind)['url'] ?? null;
     }
 
     public static function favicon(): ?string
     {
-        return null;
+        return Media::get('brand.favicon')['url'] ?? null;
     }
 
     public static function shareImage(): ?string
     {
-        return null;
+        return Media::get('brand.share')['url'] ?? null;
     }
 
     public static function banner(): ?array

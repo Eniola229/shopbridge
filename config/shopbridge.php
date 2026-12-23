@@ -22,5 +22,7 @@ return [
         'linkedin' => env('SOCIAL_LINKEDIN', 'https://www.linkedin.com/'),
         'youtube' => env('SOCIAL_YOUTUBE', 'https://www.youtube.com/'),
     ],
-    'uploads' => ['max_mb' => 10, 'types' => ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp']],
+    // Digital products. Files go to the private bucket and are only reachable through a buyer's link.
+    'digital' => ['max_mb' => 100, 'max_downloads' => 5, 'expiry_days' => 7, 'types' => ['application/pdf' => 'pdf', 'application/zip' => 'zip', 'application/epub+zip' => 'epub', 'audio/mpeg' => 'mp3', 'video/mp4' => 'mp4', 'image/jpeg' => 'jpg', 'image/png' => 'png']],
+    'uploads' => ['max_mb' => 25, 'multipart_over_mb' => 8, 'part_mb' => 5, 'types' => ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp']],
 ];

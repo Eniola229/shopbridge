@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Site\ContactRequest;
+use App\Models\LegalDocument;
 use App\Support\Brand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -50,7 +52,11 @@ class SiteController extends Controller
 
     public function legal(string $slug)
     {
-        $doc = (require resource_path('content/legal.php'))[$slug] ?? abort(404);
+        $default = LegalDocument::defaults()[$slug] ?? abort(404);
+        $current = LegalDocument::current($slug);
+        $doc = $current
+            ? ['title' => $current->title, 'sections' => LegalDocument::sectionsFrom($current->body), 'version' => $current->version, 'date' => $current->created_at]
+            : $default;
 
         return $this->page('site.legal', $doc['title'], $doc['title'], ['doc' => $doc]);
     }
@@ -60,15 +66,9 @@ class SiteController extends Controller
         return $this->page('site.contact', 'Contact', 'Write to us.');
     }
 
-    public function send(Request $request)
+    public function send(ContactRequest $request)
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:190'],
-            'subject' => ['nullable', 'string', 'max:150'],
-            'message' => ['required', 'string', 'max:5000'],
-            'website' => ['prohibited'],
-        ]);
+        $data = $request->validated();
 
         Mail::to(Brand::supportEmail())->queue(new \App\Mail\ContactMail($data['name'], $data['email'], $data['subject'] ?? 'Website message', $data['message']));
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\SettingsRequest;
 use App\Models\EmailMessage;
 use App\Models\Setting;
 use App\Services\AuditLogger;
@@ -20,16 +21,10 @@ class SettingsController extends Controller
         return view('admin.settings.index', ['socials' => Brand::socials(), 'emails' => EmailMessage::latest()->take(15)->get()]);
     }
 
-    public function update(Request $request)
+    public function update(SettingsRequest $request)
     {
         $this->authorize('settings.edit');
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:60'],
-            'support_email' => ['required', 'email'],
-            'footer_text' => ['nullable', 'string', 'max:300'],
-            'socials' => ['array'],
-            'socials.*' => ['nullable', 'url:https', 'max:200'],
-        ]);
+        $data = $request->validated();
         $before = ['name' => Brand::name(), 'socials' => Brand::socials()];
         Setting::set('brand.name', $data['name']);
         Setting::set('brand.support_email', $data['support_email']);
@@ -52,11 +47,13 @@ class SettingsController extends Controller
     {
         $this->authorize('settings.edit');
         try {
-            Mail::raw('This is a test email from '.Brand::name().'.', fn ($m) => $m->to($request->user('admin')->email)->subject('Test email'));
+            $sent = Mail::raw('This is a test email from '.Brand::name().'.', fn ($m) => $m->to($request->user('admin')->email)->subject('Test email'));
         } catch (\Throwable $e) {
             return back()->with('error', 'The email was not sent: '.$e->getMessage());
         }
 
-        return back()->with('status', 'Brevo accepted the test email. Check your inbox.');
+        return $sent
+            ? back()->with('status', 'Brevo accepted the test email. Check your inbox.')
+            : back()->with('error', 'Not sent: your address is on the suppression list because of an earlier bounce or spam report.');
     }
 }

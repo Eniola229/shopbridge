@@ -1,0 +1,37 @@
+@extends('layouts.dashboard', ['area' => 'app'])
+@section('title', $order->reference)
+@section('content')
+@php
+  $user = auth('web')->user(); $act = $user->businessRole() !== 'viewer'; $manage = $user->canManageProducts();
+  $money = fn ($v) => $order->currency.' '.number_format($v / 100, 2);
+@endphp
+@if ($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
+<div class="card"><div class="card-body">
+  <p><a href="{{ route('app.customers.show', $order->customer) }}">{{ $order->customer->name }}</a> &middot; <span class="badge text-bg-secondary">{{ ucfirst(str_replace('_', ' ', $order->status)) }}</span></p>
+  <div class="table-responsive"><table class="table"><thead><tr><th>Item</th><th>Quantity</th><th class="text-end">Amount</th></tr></thead><tbody>
+  @foreach ($order->items as $i)<tr><td>{{ $i->name }}{{ $i->variant ? ', '.$i->variant : '' }}</td><td>{{ $i->quantity }}</td><td class="text-end">{{ $money($i->price_minor * $i->quantity) }}</td></tr>@endforeach
+  </tbody><tfoot>
+  @if ($order->discount_minor)<tr><td colspan="2">Discount ({{ $order->discount_code }})</td><td class="text-end">-{{ $money($order->discount_minor) }}</td></tr>@endif
+  @if ($order->tax_minor)<tr><td colspan="2">Tax ({{ (float) $order->tax_percent }}%)</td><td class="text-end">{{ $money($order->tax_minor) }}</td></tr>@endif
+  <tr><th colspan="2">Total</th><th class="text-end">{{ $money($order->total_minor) }}</th></tr>
+  </tfoot></table></div>
+  @if ($act)
+  @if ($order->status === 'pending_payment')<p><a class="btn btn-outline-secondary btn-sm" href="{{ route('app.orders.edit', $order) }}">Edit items</a></p>@endif
+  <div class="d-flex gap-3 flex-wrap mb-3">
+    @foreach (\App\Models\Order::FLOW[$order->status] as $s)
+      @continue(in_array($s, ['paid', 'refunded'], true) && ! $manage)
+      <form method="POST" action="{{ route('app.orders.status', $order) }}" @if (in_array($s, ['cancelled', 'refunded'], true)) onsubmit="return confirm('Mark this order {{ $s }}?')" @endif>@csrf
+        <input type="hidden" name="status" value="{{ $s }}"><input type="hidden" name="notify" value="1">
+        <button class="btn btn-outline-primary">Mark {{ str_replace('_', ' ', $s) }}</button></form>
+    @endforeach
+  </div>
+  <p class="small text-body-secondary">The customer is emailed when the status changes, if they have an email address. Marking an order refunded does not send money back. Do that with your payment provider.</p>
+  @if ($manage && $order->items->contains('type', 'digital') && in_array($order->status, ['paid', 'processing', 'ready_for_shipment', 'shipped', 'delivered'], true))
+    <form method="POST" action="{{ route('app.orders.downloads', $order) }}" class="mb-3">@csrf<button class="btn btn-outline-secondary btn-sm">Send new download links</button></form>
+  @endif
+  <form method="POST" action="{{ route('app.orders.note', $order) }}" class="mb-3">@csrf<label class="form-label" for="note">Internal note</label><textarea class="form-control mb-2" id="note" name="note" maxlength="2000">{{ old('note', $order->note) }}</textarea><button class="btn btn-sm btn-outline-primary">Save note</button></form>
+  @elseif ($order->note)<p>{{ $order->note }}</p>@endif
+  <h2 class="h6">History</h2>
+  @foreach ($events as $e)<div class="small">{{ $e->created_at }}: {{ $e->from_status === $e->to_status ? 'items edited' : str_replace('_', ' ', $e->to_status) }} by {{ $e->actor }}</div>@endforeach
+</div></div>
+@endsection

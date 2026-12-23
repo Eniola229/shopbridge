@@ -4,11 +4,11 @@
 return [
     'hero' => [
         'chip' => 'Sell where your customers chat',
-        'title' => 'Tell us what you sell. Start selling in chat.',
-        'em' => 'Start selling in chat.',
-        'sub' => 'Shopbridge helps you set up your business, list your products and turn conversations into sales.',
+        'title' => 'Turn your chats into sales',
+        'em' => 'into sales',
+        'sub' => 'Connect your WhatsApp, Instagram, Messenger and X. Your AI sales assistant answers customers, recommends products, takes orders and sends payment links, all managed from one dashboard.',
         'prompt' => 'Example: I sell handmade bags and most customers message me to order',
-        'cta' => 'Set up my shop',
+        'cta' => 'Start selling',
         'pip' => 'Start here!',
         'promises' => ['Guided setup', 'Step-by-step products', 'Your own payment accounts'],
         'ideas' => [

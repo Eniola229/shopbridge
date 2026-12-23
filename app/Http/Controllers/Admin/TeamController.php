@@ -3,15 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\AdminRoleRequest;
+use App\Http\Requests\Admin\InviteAdminRequest;
+use App\Http\Requests\Admin\SuspendAdminRequest;
 use App\Mail\AdminInvitationMail;
 use App\Models\Admin;
 use App\Models\AdminInvitation;
 use App\Models\Role;
 use App\Services\AuditLogger;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Validation\Rule;
 
 class TeamController extends Controller
 {
@@ -32,15 +33,12 @@ class TeamController extends Controller
         return view('admin.team.invite', ['roles' => $this->assignableRoles()]);
     }
 
-    public function store(Request $request)
+    public function store(InviteAdminRequest $request)
     {
         $this->authorize('admins.invite');
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email:rfc', 'max:190', Rule::unique('admins', 'email')],
-            'role_id' => ['required', Rule::in($this->assignableRoles()->pluck('id'))],
-        ], ['email.unique' => 'This email already belongs to an admin.']);
+        $data = $request->validated();
+        $this->assertRoleAssignable($data['role_id']);
 
         $this->issueInvitation($data['name'], $data['email'], $data['role_id']);
 
@@ -78,12 +76,13 @@ class TeamController extends Controller
         return view('admin.team.edit', ['admin' => $admin->load('role'), 'roles' => $this->assignableRoles()]);
     }
 
-    public function update(Request $request, Admin $admin)
+    public function update(AdminRoleRequest $request, Admin $admin)
     {
         $this->authorize('roles.manage');
         $this->guardSuper($admin);
 
-        $data = $request->validate(['role_id' => ['required', Rule::in($this->assignableRoles()->pluck('id'))]]);
+        $data = $request->validated();
+        $this->assertRoleAssignable($data['role_id']);
 
         DB::transaction(function () use ($admin, $data) {
             $this->lockSupers();
@@ -100,13 +99,11 @@ class TeamController extends Controller
         return redirect()->route('admin.team.index')->with('status', 'Role changed.');
     }
 
-    public function suspend(Request $request, Admin $admin)
+    public function suspend(SuspendAdminRequest $request, Admin $admin)
     {
         $this->authorize('admins.suspend');
         $this->guardSuper($admin);
         abort_if($admin->is($request->user('admin')), 422, 'You cannot suspend your own account.');
-
-        $request->validate(['reason' => ['required', 'string', 'max:500']]);
 
         DB::transaction(function () use ($admin, $request) {
             $this->lockSupers();

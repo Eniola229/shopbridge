@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\NewPasswordRequest;
+use App\Http\Requests\Auth\ResetLinkRequest;
 use App\Services\AuditLogger;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password as PasswordRule;
 
 class PasswordResetController extends Controller
 {
@@ -18,10 +19,8 @@ class PasswordResetController extends Controller
         return view('auth.forgot-password');
     }
 
-    public function email(Request $request)
+    public function email(ResetLinkRequest $request)
     {
-        $request->validate(['email' => ['required', 'email']]);
-
         Password::broker('users')->sendResetLink(['email' => strtolower($request->email)]);
 
         // Same answer whether or not the account exists.
@@ -33,14 +32,8 @@ class PasswordResetController extends Controller
         return view('auth.reset-password', ['token' => $token, 'email' => $request->query('email')]);
     }
 
-    public function update(Request $request)
+    public function update(NewPasswordRequest $request)
     {
-        $request->validate([
-            'token' => ['required'],
-            'email' => ['required', 'email'],
-            'password' => ['required', 'confirmed', PasswordRule::defaults()],
-        ]);
-
         $status = Password::broker('users')->reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function ($user, $password) {

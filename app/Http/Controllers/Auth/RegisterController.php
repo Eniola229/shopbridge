@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\RegisterRequest;
+use App\Models\LegalAcceptance;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\VisitorCountry;
 use Illuminate\Auth\Events\Registered;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rules\Password;
 
 class RegisterController extends Controller
 {
@@ -18,17 +18,9 @@ class RegisterController extends Controller
         return view('auth.register');
     }
 
-    public function store(Request $request)
+    public function store(RegisterRequest $request)
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email:rfc', 'max:190', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::defaults()],
-            'terms' => ['accepted'],
-        ], [
-            'terms.accepted' => 'Please tick the box to accept the Terms and the Privacy Policy.',
-            'email.unique' => 'An account with this email already exists. Try logging in instead.',
-        ]);
+        $data = $request->validated();
 
         $country = VisitorCountry::fromRequest($request);
 
@@ -43,7 +35,7 @@ class RegisterController extends Controller
             'last_login_ip' => $request->ip(),
         ]);
 
-
+        LegalAcceptance::record($user, $request->ip());
         event(new Registered($user));
         AuditLogger::log('user.registered', $user);
 

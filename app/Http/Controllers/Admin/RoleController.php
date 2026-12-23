@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\RolePermissionsRequest;
+use App\Http\Requests\Admin\StoreRoleRequest;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Services\AuditLogger;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class RoleController extends Controller
 {
@@ -23,14 +23,11 @@ class RoleController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(StoreRoleRequest $request)
     {
         $this->authorize('roles.manage');
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:60', Rule::unique('roles', 'name')],
-            'description' => ['nullable', 'string', 'max:500'],
-        ]);
+        $data = $request->validated();
 
         $role = Role::create([
             'name' => $data['name'],
@@ -44,11 +41,9 @@ class RoleController extends Controller
     }
 
     /** Saves the whole matrix at once: permissions[role_id][] = key */
-    public function update(Request $request)
+    public function update(RolePermissionsRequest $request)
     {
         $this->authorize('roles.manage');
-
-        $request->validate(['permissions' => ['array'], 'permissions.*' => ['array'], 'permissions.*.*' => ['string']]);
 
         $known = Permission::pluck('id', 'key');
         $submitted = $request->input('permissions', []);

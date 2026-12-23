@@ -3,16 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Support\Consent;
-use Illuminate\Http\Request;
+use App\Http\Requests\Site\ConsentRequest;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ConsentController extends Controller
 {
-    public function store(Request $request)
+    public function store(ConsentRequest $request)
     {
-        $data = $request->validate(['analytics' => ['boolean'], 'marketing' => ['boolean']]);
+        $data = $request->validated();
         $a = (bool) ($data['analytics'] ?? false);
         $m = (bool) ($data['marketing'] ?? false);
 

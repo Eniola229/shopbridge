@@ -3,40 +3,62 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\CompleteUploadRequest;
+use App\Http\Requests\App\PresignUploadRequest;
 use App\Models\Upload;
 use App\Services\R2Storage;
-use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
-/** Pictures go from the browser straight to R2; we check the stored object before using it. */
+/**
+ * Pictures go from the browser straight to R2; we check the stored object before using it.
+ * Large files are sent in parts (multipart upload).
+ */
 class UploadController extends Controller
 {
-    public function presign(Request $request, R2Storage $r2)
+    public function presign(PresignUploadRequest $request, R2Storage $r2)
     {
-        $types = config('shopbridge.uploads.types');
-        $max = config('shopbridge.uploads.max_mb') * 1048576;
-        $data = $request->validate(['type' => ['required', Rule::in(array_keys($types))], 'size' => ['required', 'integer', 'min:1', 'max:'.$max]]);
-
         abort_unless($r2->configured(), 503, 'Picture storage is not set up yet.');
 
-        $business = $request->user()->business();
-        $upload = Upload::create([
-            'r2_key' => 'businesses/'.$business->id.'/products/'.Str::uuid7().'.'.$types[$data['type']],
-            'mime' => $data['type'],
-            'size' => $data['size'],
-        ]);
+        $type = $request->validated('type');
+        $size = (int) $request->validated('size');
+        $purpose = $request->validated('purpose');
+        $user = $request->user();
+        $folder = $purpose === 'avatar' ? 'users/'.$user->id.'/avatar' : 'businesses/'.$user->business()->id.'/products';
+        $key = $folder.'/'.Str::uuid7().'.'.config('shopbridge.uploads.types')[$type];
 
-        return response()->json(['id' => $upload->id, 'url' => $r2->presignPut($upload->r2_key, $data['type'])]);
+        $large = $size > config('shopbridge.uploads.multipart_over_mb') * 1048576;
+        $multipartId = $large ? $r2->createMultipart($key, $type) : null;
+
+        $upload = new Upload(['r2_key' => $key, 'mime' => $type, 'size' => $size, 'user_id' => $user->id, 'purpose' => $purpose, 'multipart_id' => $multipartId]);
+        $upload->save();
+
+        if (! $large) {
+            return response()->json(['id' => $upload->id, 'url' => $r2->presignPut($key, $type)]);
+        }
+
+        $partSize = config('shopbridge.uploads.part_mb') * 1048576;
+        $parts = [];
+        for ($n = 1; $n <= (int) ceil($size / $partSize); $n++) {
+            $parts[] = $r2->presignPart($key, $multipartId, $n);
+        }
+
+        return response()->json(['id' => $upload->id, 'part_size' => $partSize, 'parts' => $parts]);
     }
 
-    public function complete(Request $request, R2Storage $r2)
+    public function complete(CompleteUploadRequest $request, R2Storage $r2)
     {
-        $upload = Upload::findOrFail($request->validate(['id' => ['required', 'uuid']])['id']);
-        $head = $r2->head($upload->r2_key);
+        $user = $request->user();
+        $upload = Upload::where('user_id', $user->id)->whereNull('verified_at')->findOrFail($request->validated('id'));
+        abort_if($upload->purpose === 'product' && ! $user->canManageProducts(), 403);
 
+        if ($upload->multipart_id) {
+            $r2->completeMultipart($upload->r2_key, $upload->multipart_id);
+            $upload->update(['multipart_id' => null]);
+        }
+
+        $head = $r2->head($upload->r2_key);
         $real = $head && $head['size'] <= config('shopbridge.uploads.max_mb') * 1048576
-            ? (new \finfo(FILEINFO_MIME_TYPE))->buffer($r2->get($upload->r2_key)) : null;
+            ? (new \finfo(FILEINFO_MIME_TYPE))->buffer($r2->firstBytes($upload->r2_key)) : null;
 
         if ($real !== $upload->mime) {
             if ($head) {
@@ -47,6 +69,15 @@ class UploadController extends Controller
         }
 
         $upload->update(['verified_at' => now(), 'size' => $head['size']]);
+
+        if ($upload->purpose === 'avatar') {
+            $old = $user->avatar_key;
+            $user->forceFill(['avatar_key' => $upload->r2_key])->save();
+            if ($old && $old !== $upload->r2_key) {
+                $r2->delete($old);
+                Upload::withoutGlobalScope('business')->where('r2_key', $old)->delete();
+            }
+        }
 
         return response()->json(['key' => $upload->r2_key, 'url' => rtrim((string) config('r2.public_url'), '/').'/'.$upload->r2_key]);
     }

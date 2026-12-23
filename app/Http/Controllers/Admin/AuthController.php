@@ -3,6 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\LoginRequest;
+use App\Http\Requests\Admin\NewPasswordRequest;
+use App\Http\Requests\Admin\ResetLinkRequest;
+use App\Http\Requests\Admin\TwoFactorRequest;
+use App\Http\Requests\Admin\TwoFactorSetupRequest;
 use App\Models\Admin;
 use App\Services\AuditLogger;
 use App\Services\TwoFactor;
@@ -12,7 +17,6 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -31,9 +35,9 @@ class AuthController extends Controller
         return view('admin.auth.login');
     }
 
-    public function store(Request $request)
+    public function store(LoginRequest $request)
     {
-        $data = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string']]);
+        $data = $request->validated();
         $generic = 'These details do not match an admin account.';
 
         $admin = Admin::with('role')->where('email', strtolower($data['email']))->first();
@@ -73,11 +77,9 @@ class AuthController extends Controller
         return view('admin.auth.challenge');
     }
 
-    public function verify(Request $request)
+    public function verify(TwoFactorRequest $request)
     {
         $admin = $this->pending($request) ?: abort(redirect()->route('admin.login'));
-
-        $request->validate(['code' => ['nullable', 'string', 'max:20'], 'recovery_code' => ['nullable', 'string', 'max:30']]);
 
         $ok = false;
 
@@ -109,13 +111,12 @@ class AuthController extends Controller
 
         $secret = Crypt::decryptString($request->session()->get('admin_2fa_secret'));
 
-        return view('admin.auth.setup', ['qr' => $this->twoFactor->qrSvg($admin, $secret), 'secret' => $secret]);
+        return view('admin.auth.setup', ['qr' => $this->twoFactor->qrSvg($admin->email, $secret, config('shopbridge.admin.issuer')), 'secret' => $secret]);
     }
 
-    public function confirmSetup(Request $request)
+    public function confirmSetup(TwoFactorSetupRequest $request)
     {
         $admin = $this->pending($request) ?: abort(redirect()->route('admin.login'));
-        $request->validate(['code' => ['required', 'string', 'max:20']]);
 
         $encrypted = $request->session()->get('admin_2fa_secret');
         abort_unless($encrypted, 419);
@@ -163,9 +164,8 @@ class AuthController extends Controller
         return view('admin.auth.forgot-password');
     }
 
-    public function sendReset(Request $request)
+    public function sendReset(ResetLinkRequest $request)
     {
-        $request->validate(['email' => ['required', 'email']]);
         Password::broker('admins')->sendResetLink(['email' => strtolower($request->email)]);
 
         return back()->with('status', 'If an admin account exists for that email, we sent a reset link.');
@@ -176,14 +176,8 @@ class AuthController extends Controller
         return view('admin.auth.reset-password', ['token' => $token, 'email' => $request->query('email')]);
     }
 
-    public function reset(Request $request)
+    public function reset(NewPasswordRequest $request)
     {
-        $request->validate([
-            'token' => ['required'],
-            'email' => ['required', 'email'],
-            'password' => ['required', 'confirmed', PasswordRule::defaults()],
-        ]);
-
         $status = Password::broker('admins')->reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (Admin $admin, string $password) {

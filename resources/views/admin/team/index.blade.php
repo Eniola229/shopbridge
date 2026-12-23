@@ -10,6 +10,7 @@
     <td><span class="badge {{ $a->isSuspended() ? 'bg-danger-subtle text-danger-emphasis' : 'bg-success-subtle text-success-emphasis' }}">{{ $a->status }}</span>@if($a->isLocked()) <span class="badge bg-warning-subtle text-warning-emphasis">locked</span>@endif</td>
     <td>{{ $a->last_login_at?->diffForHumans() ?? 'never' }}<div class="small text-body-secondary">{{ $a->last_login_ip }}</div></td>
     <td class="text-end text-nowrap">
+      @can('audit.view')<a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.audit.index', ['q' => $a->email]) }}">Activity</a>@endcan
       @can('roles.manage')<a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.team.edit', $a) }}">Role</a>@endcan
       @can('admins.suspend')
         <form class="d-inline" method="POST" action="{{ route('admin.team.logout', $a) }}">@csrf<button class="btn btn-sm btn-outline-secondary" type="submit">Sign out</button></form>

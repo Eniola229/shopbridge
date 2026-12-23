@@ -19,10 +19,11 @@ class Role extends Model
         return ['is_protected' => 'boolean'];
     }
 
-    public function permissions()
+    public function permissions(): BelongsToMany
     {
-        return $this->belongsToMany(Permission::class, 'role_has_permissions', 'role_id', 'permission_id');
+        return $this->belongsToMany(Permission::class, 'permission_role');
     }
+
     public function admins(): HasMany
     {
         return $this->hasMany(Admin::class);
