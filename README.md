@@ -5,8 +5,11 @@ This file is cumulative: each stage adds its own section.
 
 | Stage | State |
 |---|---|
-| 1 Foundation | Code written. **Not yet run or signed off** (see STAGE1_CHECKLIST.md) |
-| 2 to 10 | Not started |
+| 1 to 4 | Done, according to the build specification |
+| 5 Messaging | Built separately, not covered by this file yet |
+| 6 to 8 | Not covered by this file yet |
+| 9 Support and analytics | **Partly done:** support chat and forms written, not yet run in Laravel. WebSockets and analytics not built |
+| 10 and 11 | Not covered by this file yet |
 
 ---
 
@@ -339,3 +342,84 @@ Run `php artisan migrate --force` (or the delivery SQL file).
 - Prices show in the visitor's currency (account setting, then the visitor's IP country from Cloudflare's header or `/cdn-cgi/trace`, otherwise US dollars).
   Bachs is still charged the stored US dollar amount.
 - Run `php artisan shopbridge:exchange-rates` once now. The scheduler then refreshes the rates daily.
+
+---
+
+## Businesses (multiple shops) update
+
+### What was built
+- Menu > Business lists every shop you belong to, with search, Switch and Edit, like the Products page.
+- Adding and editing use steps: Basics, Logo, Location, Tax, Policies, Review.
+- One upload pop-up design for the dashboard and setup pages.
+
+### How it works
+- The plan's "stores" number limits how many shops one owner can have. Extra shops use the main shop's plan.
+- All shops on a plan **share** its limits: products, bookable items, team seats (each person counts once),
+  monthly availability checks and storage. The largest file size applies per file.
+- Admin feature overrides are read from the shop that pays.
+- After a downgrade, existing shops stay but no more can be added. There is no delete-business button.
+
+### Files and database
+`app/Services/Stores.php`, `app/Services/PlanLimits.php`, `app/Http/Controllers/App/BusinessController.php`,
+`resources/views/app/businesses`, `public/js/asset-picker.js`, `public/css/asset-picker.css`.
+New column `businesses.covered_by`.
+
+### Install
+Copy `shopbridge-all.zip` over the project, delete `resources/views/app/business.blade.php`, then
+`php artisan migrate --force` (or `database/sql/2026_12_25_business_cover.sql`, not both),
+`php artisan db:seed --class=FeatureSeeder --force`, `php artisan optimize:clear`, restart the worker.
+
+### Testing
+Only PHP and JavaScript syntax was checked. Try: add a second shop, switch, and add products up to the
+shared limit.
+
+---
+
+## Stage 9: Support chat
+
+### What was built
+- Support pop-up (floating icon button) on the dashboard, choose-a-plan and payment confirmation pages: Home,
+  Messages and Help tabs, quick topics (`config/support.php`), pictures and videos (25 MB), emoji, star rating.
+- Admin > Support: a table of all chats with search and status filter. Each chat opens on its own page with the
+  user, status, agents, rating, join, transfer, forms, internal notes, close and reopen.
+- Forms: an agent names a form and adds up to 15 fields (short, long, number, date, yes/no). The user fills it
+  in, confirms and sends it once.
+
+### How it works
+- New chats are Open. When an agent joins or replies it becomes In progress and the chat shows that they joined.
+- The user is emailed when a chat is created and on each agent reply. `SUPPORT_NOTIFY_EMAIL` is emailed for
+  every new chat.
+- New messages are fetched every 3 seconds (no page reload). This is not WebSocket.
+- Attachments go to the private R2 bucket and open through short-lived links. Form answers are encrypted with
+  `APP_KEY`. Never ask users for passwords, card numbers or PINs.
+
+### Files and database
+`app/Http/Controllers/SupportController.php`, `app/Models/SupportTicket.php` and `SupportMessage.php`,
+`app/Mail/SupportMail.php`, `config/support.php`, `routes/support.php`, `resources/views/support`,
+`resources/views/mail/support.blade.php`, `public/js/support.js`, `support-chat.js`, `support-desk.js`, `public/css/support.css`.
+Replaces `resources/views/app/billing/choose.blade.php` and `return.blade.php`.
+New tables: `support_tickets`, `support_messages`.
+
+### Install
+1. Copy the files from `shopbridge-all.zip` over the project. It includes the businesses update.
+2. The support route, menu entry, permission and widget are already added in `routes/web.php`,
+   `config/menus.php`, `config/permissions.php` and `resources/views/layouts/dashboard.blade.php`.
+3. Set `SUPPORT_NOTIFY_EMAIL=team@yourdomain.com` in `.env`.
+4. `php artisan migrate --force`, `php artisan db:seed --force`, `php artisan optimize:clear`, restart the worker.
+5. Admin > Roles: tick "Answer support chats" for the Support role.
+
+### API setup
+No new services. Uses Brevo for email and `R2_PRIVATE_BUCKET` (with the CORS rule above) for attachments.
+
+### Testing
+PHP and JavaScript syntax checked; the form steps were run in a simulated browser with fake server replies.
+Not run in Laravel, and no real email or upload was tested. Try with one user and one admin: start a chat,
+reply, send a picture, send a form, fill it, close and rate.
+
+### Known limitations
+No WebSockets, analytics or reports, public-website chat, setup-page chat, typing or agent-online indicators,
+canned replies, or loading beyond the latest 200 messages. Attachments do not count against plan storage.
+
+### Next steps
+Run the checks above, connect real-time delivery to the same service as the Stage 5 inbox, point help search
+at the Stage 8 help centre, then build the analytics and reports.

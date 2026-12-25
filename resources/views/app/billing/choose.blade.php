@@ -73,5 +73,6 @@
 </div>
 <script src="{{ asset('js/pricing.js') }}?v=2" defer></script>
 <script src="{{ asset('js/pz-delight.js') }}" defer></script>
+@include('support.standalone')
 </body>
 </html>

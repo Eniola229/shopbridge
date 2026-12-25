@@ -1,0 +1,137 @@
+/* Support: the user's pop-up (#sp) and the admin chat page (.sp-desk). Colours follow /css/tokens.css. */
+#sp,.sp-desk{--c:var(--pz-coral,#FF6B5B);--c2:var(--pz-coral-hover,#F2574A);--ct:var(--pz-coral-text,#D93A2B);--navy:var(--pz-navy,#0F172A);
+  --bg:#fff;--ink:var(--navy);--muted:#56616B;--line:#E2E8F0;--soft:#F1F5F9}
+:is([data-theme=dark],[data-bs-theme=dark]) :is(#sp,.sp-desk){--ct:var(--pz-coral,#FF6B5B);--bg:#111B30;--ink:#E8EEF9;--muted:#A9B4C6;--line:#2A3A56;--soft:#1B2740}
+
+/* ---- Pop-up frame and floating button ---- */
+#sp{font-family:var(--pz-font-body,system-ui,sans-serif);font-size:15px;line-height:1.45}
+#sp [hidden],.sp-desk [hidden]{display:none!important}
+#sp *{box-sizing:border-box}
+#sp h2,#sp h3,#sp p{margin:0;color:inherit;font-family:inherit;letter-spacing:normal}
+#sp button{appearance:none;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0;margin:0;min-height:0;line-height:inherit;text-align:center}
+#sp button:disabled{opacity:.45;cursor:default}
+#sp :is(button,input,textarea,select):focus-visible{outline:2px solid var(--ct);outline-offset:2px}
+.sp-icon{display:inline-flex;flex:none}.sp-icon svg{width:22px;height:22px}
+.sp-panel{position:fixed;right:20px;bottom:90px;z-index:1060;width:400px;max-width:calc(100vw - 40px);height:680px;max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px);
+  display:flex;flex-direction:column;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:0 20px 60px rgba(15,23,42,.28)}
+.sp-view{flex:1;display:flex;flex-direction:column;min-height:0}
+.sp-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#sp .sp-launch{position:fixed;right:20px;bottom:20px;z-index:1060;width:58px;height:58px;border-radius:50%;background:var(--c);color:var(--navy);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(15,23,42,.3)}
+#sp .sp-launch:hover{background:var(--c2)}
+.sp-launch .sp-icon svg{width:28px;height:28px}
+.sp-launch .sp-icon+.sp-icon,.sp-isopen .sp-launch .sp-icon:first-child{display:none}
+.sp-isopen .sp-launch .sp-icon+.sp-icon{display:inline-flex}
+.sp-count{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#C81E1E;color:#fff;font:600 12px/20px system-ui,sans-serif;text-align:center}
+#sp .sp-iconbtn{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none}
+#sp .sp-iconbtn:hover{background:rgba(127,140,160,.18)}
+#sp .sp-primary,.sp-card .sp-primary{background:var(--c);color:var(--navy);border:0;border-radius:999px;padding:10px 20px;font-weight:600;cursor:pointer}
+#sp .sp-primary:hover{background:var(--c2)}
+
+/* ---- Home ---- */
+.sp-home{background:linear-gradient(180deg,var(--c) 0,var(--c) 190px,var(--bg) 360px)}
+.sp-hero{padding:22px 22px 18px;color:var(--navy)}
+.sp-herotop{display:flex;justify-content:space-between;align-items:flex-start}
+.sp-faces{display:flex}
+.sp-faces span{width:42px;height:42px;border-radius:50%;background:var(--navy);color:#fff;border:2px solid var(--c);display:flex;align-items:center;justify-content:center;font-weight:600;margin-right:-8px}
+#sp .sp-hello{margin-top:46px;font-family:var(--pz-font-head,inherit);font-size:28px;font-weight:800;line-height:1.25;letter-spacing:-.02em}
+.sp-hello span{display:block}
+.sp-cards{display:flex;flex-direction:column;gap:12px;padding:0 16px 18px}
+.sp-cards>div:empty{display:none}
+#sp .sp-start,.sp-box{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 14px rgba(15,23,42,.09)}
+#sp .sp-start{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;font-weight:600;width:100%}
+.sp-start .sp-icon{color:var(--ct)}
+.sp-box{padding:6px}
+.sp-search{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:10px;padding:0 12px;margin:0 0 4px}
+.sp-search .sp-icon{color:var(--ct)}
+#sp .sp-search input{flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;padding:12px 0;min-height:0;box-shadow:none}
+#sp .sp-row{display:flex;width:100%;align-items:center;gap:10px;text-align:left;padding:11px 12px;border-radius:10px}
+#sp .sp-row:hover{background:var(--soft)}
+.sp-row .sp-icon{color:var(--ct)}.sp-row .sp-icon svg{width:18px;height:18px}
+.sp-rowtext{flex:1;min-width:0}.sp-rowtitle{display:block;overflow-wrap:anywhere}
+.sp-rowtext small{display:block;color:var(--muted);font-size:12.5px}
+.sp-unread .sp-rowtitle{font-weight:700}.sp-unread .sp-rowtitle::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:7px}
+.sp-empty{padding:18px 16px;text-align:center;color:var(--muted)!important;font-size:14px}
+
+/* ---- Headers, lists, article ---- */
+.sp-head{display:flex;align-items:center;gap:6px;padding:12px;border-bottom:1px solid var(--line);position:relative}
+#sp .sp-head h2{font-size:16px;font-weight:700}
+.sp-head>h2{flex:1;text-align:center}.sp-spacer{width:36px}
+.sp-view>.sp-scroll:not(.sp-home):not(.sp-chatscroll){padding:10px}
+#sp .sp-article{padding:22px}
+#sp .sp-article h3{font-size:20px;font-weight:700;margin-bottom:12px}
+.sp-article .sp-empty{margin-top:24px!important;padding-bottom:10px}
+.sp-newbar{padding:12px;display:flex;justify-content:center;border-top:1px solid var(--line)}
+
+/* ---- Bottom tabs and connection bar ---- */
+.sp-nav{display:flex;border-top:1px solid var(--line);background:var(--bg)}
+#sp .sp-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 0 10px;color:var(--muted);font-size:13px;position:relative}
+#sp .sp-nav button[aria-current=page]{color:var(--ct);font-weight:700}
+.sp-nav .sp-count{top:6px;right:calc(50% - 22px)}
+.sp-offline{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;background:#FFCF33;color:#0F172A;font-size:14px}
+#sp .sp-offline button{font-weight:700}
+
+/* ---- Chat ---- */
+.sp-chathead .sp-who{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+.sp-chathead small{display:block;color:var(--muted);font-size:13px}
+.sp-avatar{width:36px;height:36px;border-radius:50%;background:var(--c);color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.sp-menu{position:absolute;right:52px;top:52px;z-index:2;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.18);padding:6px;display:flex;flex-direction:column;min-width:180px}
+#sp .sp-menu button{text-align:left;padding:9px 12px;border-radius:8px}#sp .sp-menu button:hover{background:var(--soft)}
+.sp-chatscroll{padding:16px}
+.sp-note{text-align:center;color:var(--muted)!important;font-size:14px;margin:4px 0 18px!important}
+.sp-item{display:flex;flex-direction:column;align-items:flex-start;margin-bottom:12px}
+.sp-bubble{max-width:85%;padding:11px 15px;border-radius:20px;background:var(--soft);color:var(--ink);overflow-wrap:anywhere}
+.sp-words{white-space:pre-wrap}
+.sp-bubble img,.sp-bubble video{display:block;max-width:100%;max-height:220px;border-radius:10px}
+.sp-meta{color:var(--muted);font-size:12px;margin:4px 6px 0}
+.sp-seen.on{color:var(--ct);font-weight:600}
+.sp-mine{align-items:flex-end}.sp-mine>.sp-bubble{background:var(--c);color:var(--navy)}
+.sp-system{display:block;text-align:center;color:var(--muted);font-size:13px}
+.sp-internal>.sp-bubble{background:rgba(217,119,6,.14);color:var(--ink);border:1px dashed #D97706}
+.sp-chips{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin:20px 0 6px}
+#sp .sp-chips button{border:1px solid var(--line);border-radius:999px;padding:10px 17px;background:var(--bg);box-shadow:0 2px 8px rgba(15,23,42,.06)}
+#sp .sp-chips button:hover{border-color:var(--c)}
+.sp-busy .sp-chips{opacity:.5;pointer-events:none}
+.sp-composer{margin:8px 12px 12px;border:1px solid var(--line);border-radius:18px;padding:8px 10px;position:relative}
+.sp-composer:focus-within{border-color:var(--c);box-shadow:0 0 0 3px rgba(255,107,91,.18)}
+#sp .sp-composer textarea{display:block;width:100%;border:0;background:none;color:inherit;font:inherit;resize:none;padding:6px;min-height:0;box-shadow:none;outline:0}
+.sp-composertools{display:flex;gap:2px;color:var(--muted)}
+#sp .sp-sendbtn{margin-left:auto;width:38px;height:38px;border-radius:50%;background:var(--c);color:var(--navy);display:flex;align-items:center;justify-content:center}
+#sp .sp-sendbtn:disabled{background:var(--soft);color:var(--muted);opacity:1}
+.sp-emojis{position:absolute;left:0;right:0;bottom:calc(100% + 6px);display:grid;grid-template-columns:repeat(8,1fr);gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 10px 30px rgba(15,23,42,.18)}
+#sp .sp-emojis button{font-size:20px;padding:4px 0;border-radius:8px}#sp .sp-emojis button:hover{background:var(--soft)}
+.sp-problem{color:var(--ct);font-size:13px}.sp-chaterror{padding:0 18px}.sp-chaterror:empty{display:none}
+.sp-rate{display:flex;flex-direction:column;align-items:center;gap:8px;border:1px solid var(--line);border-radius:16px;padding:14px}
+#sp .sp-stars button{font-size:30px;padding:0 4px;color:var(--muted);opacity:.4}#sp .sp-stars button.on{color:#F59E0B;opacity:1}
+#sp .sp-rate textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--soft);color:inherit;font:inherit;min-height:60px}
+
+/* ---- Forms sent inside a chat ---- */
+.sp-card{display:flex;flex-direction:column;gap:8px;min-width:220px;margin-top:4px;color:var(--ink)}
+.sp-mine .sp-card{background:var(--bg);border-radius:14px;padding:12px}
+.sp-card label{display:flex;flex-direction:column;gap:3px;font-size:13px;margin:0}.sp-card b{font-size:15px;white-space:pre-wrap}
+.sp-card :is(input,textarea,select){width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);color:var(--ink);font:inherit}
+.sp-card p{margin:0 0 6px}
+#sp .sp-secondary{margin-left:8px;text-decoration:underline}
+
+/* ---- A sent form ---- */
+.sp-reply{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;min-width:220px;overflow:hidden;margin:2px -5px}
+.sp-replyhead{display:flex;align-items:center;gap:10px;padding:11px 12px;text-align:left}
+.sp-replyhead strong,.sp-replyhead small{display:block}.sp-replyhead small{color:var(--muted);font-size:12.5px}
+.sp-replyicon{width:40px;height:40px;border-radius:10px;background:var(--soft);color:var(--ct);display:flex;align-items:center;justify-content:center;flex:none}
+.sp-replyicon svg{width:22px;height:22px}
+.sp-reply dl{margin:0;padding:10px 12px;border-top:1px solid var(--line);text-align:left}
+.sp-reply dt{font-size:12.5px;font-weight:400;color:var(--muted)}.sp-reply dd{margin:0 0 8px;white-space:pre-wrap}.sp-reply dd:last-child{margin:0}
+.sp-reply .sp-toggle,#sp .sp-reply .sp-toggle{display:block;width:100%;padding:10px;border:0;border-top:1px solid var(--line);background:none;color:var(--ct);font-weight:600;cursor:pointer}
+
+/* ---- Admin chat page ---- */
+.sp-desk .sp-thread{height:56vh;min-height:320px;overflow-y:auto;padding-right:6px}
+.sp-desk .sp-bubble{max-width:75%;border-radius:16px}
+.sp-score{font-size:1.2rem;margin-bottom:.5rem}.sp-score span{color:var(--line)}.sp-score span.on{color:#F59E0B}.sp-score strong{font-size:.95rem;margin-left:.4rem}
+
+/* ---- Phones: the pop-up fills the screen ---- */
+@media(max-width:480px){
+  .sp-panel{inset:0;width:auto;height:auto;max-width:none;max-height:none;border:0;border-radius:0}
+  .sp-isopen .sp-launch{display:none!important}
+  #sp .sp-composer textarea,#sp input,#sp textarea{font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){.sp-panel:not([hidden]){animation:sp-in .18s ease-out}}
+@keyframes sp-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}

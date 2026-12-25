@@ -24,6 +24,7 @@ return [
         ['label' => 'Overview', 'icon' => 'layout-dashboard', 'route' => 'admin.dashboard', 'patterns' => ['admin.dashboard']],
         ['header' => 'People'],
         ['label' => 'Users', 'icon' => 'users', 'route' => 'admin.customers.index', 'can' => 'customers.view', 'patterns' => ['admin.customers.*']],
+        ['label' => 'Support', 'icon' => 'message-circle', 'route' => 'admin.support.page', 'can' => 'support.manage', 'patterns' => ['admin.support.*']],
         ['header' => 'Content'],
         ['label' => 'Legal pages', 'icon' => 'scroll-text', 'route' => 'admin.legal.index', 'can' => 'legal.view', 'patterns' => ['admin.legal.*']],
         ['header' => 'System'],

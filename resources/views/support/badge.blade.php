@@ -1,0 +1,1 @@
+<span class="badge {{ ['open' => 'bg-warning-subtle text-warning-emphasis', 'in_progress' => 'bg-info-subtle text-info-emphasis', 'closed' => 'bg-secondary-subtle text-secondary-emphasis'][$status] ?? '' }}">{{ ucfirst(str_replace('_', ' ', $status)) }}</span>

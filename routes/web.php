@@ -268,3 +268,5 @@ Route::post('/impersonate-stop', function () {
 
     return redirect()->route('admin.customers.index');
 })->name('impersonate.stop');
+
+require __DIR__.'/support.php';

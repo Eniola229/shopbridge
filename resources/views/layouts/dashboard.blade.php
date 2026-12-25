@@ -30,6 +30,7 @@
 </div>
 @stack('scripts')
 @if ($area === 'app')
+@include('support.widget')
 {{-- Deferred, so it runs after the page's own upload code is in place. --}}
 <script src="{{ asset('js/asset-picker.js') }}?v=2" data-url="{{ route('app.assets') }}" defer></script>
 <script src="{{ asset('js/pz-delight.js') }}" defer></script>

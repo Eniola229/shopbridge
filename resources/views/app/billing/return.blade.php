@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="refresh" content="5">
+<noscript><meta http-equiv="refresh" content="5"></noscript>
 <title>Confirming payment | {{ $brand }}</title>
 <link rel="icon" href="{{ \App\Support\Brand::favicon() ?: 'data:,' }}">
 <link rel="stylesheet" href="{{ asset('css/tokens.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/marketing.css') }}?v=3"><link rel="stylesheet" href="{{ asset('css/pz-delight.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/choose.css') }}?v=1">
@@ -44,5 +44,10 @@
     <a class="pz-btn pz-btn-ghost" href="{{ route('app.billing.plans') }}">Back to plans</a>
   </p>
 </main>
+@include('support.standalone')
+<script>
+/* Keep checking the payment, but never reload over an open chat. */
+setInterval(function () { if (!document.querySelector('.sp-panel:not([hidden])')) location.reload(); }, 5000);
+</script>
 </body>
 </html>
