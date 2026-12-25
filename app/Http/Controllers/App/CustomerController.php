@@ -30,7 +30,13 @@ class CustomerController extends Controller
     {
         $orders = $customer->orders()->latest()->get();
 
-        return view('app.customers.show', ['customer' => $customer, 'orders' => $orders, 'spent' => $orders->whereIn('status', self::PAID)->groupBy('currency')->map->sum('total_minor')]);
+        $timeline = collect($orders->map(fn ($o) => [$o->created_at, 'Order '.$o->reference.' ('.str_replace('_', ' ', $o->status).')', route('app.orders.show', $o)]))
+            ->merge(\App\Models\Conversation::where('customer_id', $customer->id)->get()->map(fn ($c) => [$c->last_message_at ?? $c->created_at, 'Conversation on '.(\App\Services\Channels\Channels::NAMES[$c->channel] ?? $c->channel), route('app.inbox.index')]))
+            ->merge(\Illuminate\Support\Facades\DB::table('automation_sends')->where('customer_id', $customer->id)->where('status', 'sent')->get()->map(fn ($s) => [\Illuminate\Support\Carbon::parse($s->created_at), 'Automated message: '.str_replace('_', ' ', $s->key), null]))
+            ->sortByDesc(fn ($e) => $e[0])->take(20)->values();
+
+        return view('app.customers.show', ['timeline' => $timeline, 'products' => \App\Models\Product::where('status', 'active')->orderBy('name')->limit(500)->get(['id', 'name']),
+            'crm' => \App\Services\Growth\Gate::why($customer->business_id, 'crm'), 'customer' => $customer, 'orders' => $orders, 'spent' => $orders->whereIn('status', self::PAID)->groupBy('currency')->map->sum('total_minor')]);
     }
 
     public function store(Request $request)
@@ -54,6 +60,8 @@ class CustomerController extends Controller
     {
         abort_unless($request->user()->canManageProducts(), 403);
         AuditLogger::log('customer.deleted', null, [], ['customer_id' => $customer->id]);
+        \Illuminate\Support\Facades\DB::table('stock_alerts')->where('customer_id', $customer->id)->delete();
+        $customer->forceFill(['marketing_consent_at' => null, 'marketing_opt_out_at' => now(), 'referral_code' => null, 'points' => 0, 'ai_notes' => null])->save();
         if ($customer->orders()->exists()) {
             $customer->update(['name' => 'Deleted customer', 'email' => null, 'phone' => null, 'notes' => null, 'tags' => null]);
         } else {
@@ -67,7 +75,10 @@ class CustomerController extends Controller
     {
         $term = '%'.addcslashes((string) $request->query('q'), '%_\\').'%';
 
-        return Customer::withCount('orders')->where(fn ($q) => $q->where('name', 'like', $term)->orWhere('email', 'like', $term)->orWhere('phone', 'like', $term)->orWhere('tags', 'like', $term))->latest();
+        $segment = (string) $request->query('segment', 'all');
+        $base = isset(\App\Services\Growth\Segments::NAMES[$segment]) ? \App\Services\Growth\Segments::query($request->user()->business()->id, $segment) : Customer::query();
+
+        return $base->withCount('orders')->where(fn ($q) => $q->where('name', 'like', $term)->orWhere('email', 'like', $term)->orWhere('phone', 'like', $term)->orWhere('tags', 'like', $term))->latest();
     }
 
     private function data(Request $request): array

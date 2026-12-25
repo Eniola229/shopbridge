@@ -6,7 +6,9 @@ This file is cumulative: each stage adds its own section.
 | Stage | State |
 |---|---|
 | 1 Foundation | Code written. **Not yet run or signed off** (see STAGE1_CHECKLIST.md) |
-| 2 to 10 | Not started |
+| 2 to 5, 9 | Written; see their sections |
+| 6 and 7 AI and AI Studio | Code written. **Not yet run on a real installation** (section at the end) |
+| 8, 10, 11 | Not started |
 
 ---
 
@@ -17,7 +19,7 @@ bootstrap/providers.php, routes/web.php, routes/console.php, config/auth.php, co
 default migrations, the User model and DatabaseSeeder. Back up first.
 
 1. Copy everything in this zip over your project.
-2. `composer require laravel/socialite pragmarx/google2fa bacon/bacon-qr-code aws/aws-sdk-php`
+2. `composer require laravel/socialite pragmarx/google2fa bacon/bacon-qr-code aws/aws-sdk-php symfony/html-sanitizer`
 3. Delete `tests/Feature/ExampleTest.php`.
 4. Add the lines in `.env.example` to your `.env` and fill them in. On your own computer use `APP_ENV=local`,
    `APP_DEBUG=true`, `APP_SCHEME=http` and `SESSION_SECURE_COOKIE=false`.
@@ -342,71 +344,211 @@ Run `php artisan migrate --force` (or the delivery SQL file).
 
 ---
 
-## Stage 5: messaging channels and unified inbox
+## Stage 5: messaging through Zernio
 
-### What was built
-- **Channels** (`/app/channels`, owner only): connect WhatsApp, Instagram, Facebook Messenger and X, with a setup guide on each card, plan limits, disconnect, and a switch for automatic availability answers (off by default).
-- **Inbox** (`/app/inbox`): live conversations with history, older messages on scroll, unread counts, sent/delivered/read/failed with Retry, pictures, video, PDF, emoji picker, assignment, take over and hand back, "teammate is writing", customer linking with their orders, and bookings made from the chat with the receipt sent back on the same channel.
-- "Coming soon" stays on a channel until a real message has been received **and** a reply accepted on this installation. Then the marketing pages and setup drop it by themselves (allow 5 minutes).
+WhatsApp, Instagram, Messenger and X go through Zernio **API v2** (`https://api.zernio.com/v2`). The inbox, AI replies, takeover, assignment and booking receipts work as before. Old connections are marked "Reconnect needed"; conversations are kept.
 
 ### How it works
-Meta posts to `/webhooks/meta`. The signature is checked, the raw event stored once, and a queued job saves the messages. Replies are queued and sent by the driver for that channel (`app/Services/Channels/`). X has no webhook here: the scheduler collects new direct messages every `X_POLL_MINUTES`. Browsers refresh through a Pusher-compatible WebSocket when configured and by short polling otherwise.
+- One Zernio profile per business (`externalId` = business ID). `external_id` on a connection is the Zernio account ID.
+- Connect: `POST /connections`, then the result is read back with `GET /connections/{id}` and checked against the business's own profile.
+- Webhook: `POST /webhooks/zernio`, signed with `webhook-id`, `webhook-timestamp` and `webhook-signature` (v2 does not send `X-Zernio-Signature`). Repeats are ignored by event ID; processing is queued.
+- Replies: `POST /messages` with an idempotency key. A rate limit waits for `Retry-After`.
+- `shopbridge:zernio-health` runs hourly and flags accounts that need reconnecting.
 
 ### Install
-1. Back up the database. Copy the files in this update over your project.
-2. `php artisan migrate --force` (or `database/sql/2026_12_25_stage_five.sql`, not both).
-3. `php artisan db:seed --class=FeatureSeeder --force`
-4. Add the variables below, then `php artisan optimize:clear` on the web app and the worker, and restart the worker.
-5. The scheduler and queue worker must both be running.
-6. The private R2 bucket (`R2_PRIVATE_BUCKET`) is required for chat files. Allow `PUT` from your site in its CORS rules.
+1. Back up the database. Copy the update over the project.
+2. `php artisan migrate --force` (or `database/sql/2026_12_29_zernio.sql`, not both).
+3. Create an API key at zernio.com and set `ZERNIO_API_KEY`. Zernio bills per connected account and may require a card first.
+4. `php artisan shopbridge:zernio-webhook` once (needs a public HTTPS `APP_URL`), then set the printed `ZERNIO_WEBHOOK_SECRET`.
+5. `php artisan optimize:clear` on web and worker, restart the worker. Scheduler and worker must run.
+6. The private R2 bucket is required: Zernio fetches outgoing files from a short-lived link.
 
-### Environment variables
-| Variable | For |
-| --- | --- |
-| `META_APP_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN` | WhatsApp, Messenger, and the webhook (you invent the verify token) |
-| `META_GRAPH_VERSION` | optional, default `v26.0` |
-| `META_WHATSAPP_CONFIG_ID` | optional, turns on Embedded Signup |
-| `META_MESSENGER_CONFIG_ID` | optional, Facebook Login for Business configuration |
-| `META_HUMAN_AGENT` | `true` only after Meta approves Human Agent |
-| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | Instagram (shown in the app's Instagram product) |
-| `X_CLIENT_ID`, `X_CLIENT_SECRET`, `X_POLL_MINUTES` | X (default 2 minutes) |
-| `REALTIME_APP_ID`, `REALTIME_KEY`, `REALTIME_SECRET`, `REALTIME_CLUSTER` | optional, Pusher |
-| `REALTIME_API_HOST`, `REALTIME_WS_HOST` | optional, a self-hosted Reverb server (HTTPS on port 443) |
-
-### Meta setup (WhatsApp, Messenger, Instagram)
-1. At developers.facebook.com create a developer account and a Business app. Add WhatsApp, Messenger and Instagram.
-2. Start **business verification** now. It takes time and live customers depend on it.
-3. Webhooks: callback `https://YOUR-DOMAIN/webhooks/meta`, verify token = `META_VERIFY_TOKEN`. Subscribe `messages` (WhatsApp and Instagram) and `messages`, `message_deliveries`, `message_reads`, `message_echoes` (Page).
-4. Valid OAuth redirect URIs: `https://YOUR-DOMAIN/app/channels/messenger/callback` (Facebook Login) and `https://YOUR-DOMAIN/app/channels/instagram/callback` (Instagram).
-5. App settings need your privacy policy URL and data deletion instructions.
-6. App review: `whatsapp_business_messaging`, `whatsapp_business_management`, `pages_show_list`, `pages_messaging`, `pages_manage_metadata`, `instagram_business_basic`, `instagram_business_manage_messages`. Until approved, only accounts with a role on the app, or WhatsApp test recipients, work.
-7. WhatsApp testing: use the test number in WhatsApp > API Setup and the "Enter the details by hand" form.
-8. Embedded Signup additionally needs Meta's Tech Provider onboarding and a Facebook Login for Business configuration.
-
-### X setup
-1. At developer.x.com create a project and app, enable OAuth 2.0 (confidential client), redirect URI `https://YOUR-DOMAIN/app/channels/x/callback`.
-2. Scopes: `dm.read dm.write tweet.read users.read media.write offline.access`.
-3. **Confirm the current price before turning it on.** When built, X charged per message read and sent.
-4. **Important:** from 1 January 2027 X moves eligible one-to-one chats to end-to-end encrypted X Chat. Those do not reach the endpoints used here. See https://docs.x.com/xchat/migrate-from-legacy-dms/faq
+### Variables
+`ZERNIO_API_KEY`, `ZERNIO_WEBHOOK_SECRET`; optional `ZERNIO_HUMAN_AGENT` (default `false`), `ZERNIO_BASE_URL`; `REALTIME_*` as before.
 
 ### Testing
-- `php tests/smoke/channels_smoke.php` (event reading and signatures, no framework needed).
-- `php artisan test tests/Feature/ChannelsTest.php`
-- Live check per channel: connect, send a message from a second account, reply, and send a picture each way.
+`php artisan test tests/Unit/ZernioEventsTest.php`. Then per channel: connect, message it from a second account, reply, send a picture each way, check delivered/read where the platform reports them (Instagram has no delivered receipt; X has none), and disconnect.
+
+### Known limits
+- Chats from before the move can be answered after the customer writes again.
+- "Send failed" receipts are reported for WhatsApp only among these four.
+- X reading and sending is billed by Zernio at X's cost.
+
+### Recovering missed messages
+`shopbridge:zernio-recover` runs every 15 minutes. It switches the webhook back on if Zernio stopped it, reprocesses saved events that never finished, and reads back conversations changed since the last good sweep. Recovered messages show as unread and are never answered automatically.
+
+After a long outage, run `php artisan shopbridge:zernio-recover --hours=240` (any number of hours). The first run for a connection looks back up to 7 days.
+
+Limits: only what Zernio has stored can be recovered (not encrypted X Chat, and not text if Zernio content retention is off). Missed delivered and read ticks are not replayed.
+
+### WhatsApp templates
+In a WhatsApp chat press **Send a template**. Approved templates are read from Zernio; create them in WhatsApp Manager. Text, media link headers, link endings and copy codes are supported. Carousel, authentication, flow, catalogue and limited-time-offer templates are not. Marketing templates are refused for customers who opted out.
+
+Install: `php artisan migrate --force`, or run `database/sql/2026_12_30_recovery_templates.sql` (not both). Then `php artisan optimize:clear` and restart the worker.
+
+### To delete after the live test passes
+`app/Services/Channels/{WhatsApp,Instagram,Messenger,X,MetaEvents}.php`, `MetaWebhookController.php`, `ProcessMetaEvent.php`, `PollX.php`, `RefreshChannelTokens.php`, `public/js/wa-signup.js`, the `/webhooks/meta` routes, the `meta`, `instagram` and `x` blocks of `config/channels.php`, and the `META_*` messaging, `INSTAGRAM_*` and `X_*` messaging variables. Keep the ad tracking variables.
+
+## Stages 6 and 7: AI and AI Studio
+
+### What was built
+- **Sales assistant** (`/app/assistant`): answers customers in the inbox from your products and policies, searches and compares, suggests related items, takes orders, sends payment links, reports order status, reads voice notes and product photos, notes mood and language, remembers stated preferences, and hands over to a person.
+- **Permissions and approvals:** the owner chooses what it may do (not allowed, ask me first, allowed). Waiting requests are approved or rejected on the same page.
+- **Setup by chat** (`/app/setup-chat`): proposes business details and products. Nothing is saved until the owner ticks it. Products are saved as drafts.
+- **AI Studio** (`/app/studio`): pictures (10 kinds, up to 4 shapes), product description drafts, and videos: storyboard, scenes, redo one scene, voiceover, captions, joining.
+- **Admin > AI:** models of each kind with prices, model and backups per task, emergency stop, feature and provider switches, spending caps, usage and cost page. Plan form shows the worst-case AI cost per month.
+
+### How it works
+- Every AI job reserves the plan allowance and the money first, then settles on what was really used. Failures give both back.
+- Orders, links, prices and stock come from the database. A reply quoting an amount that is not in your records is not sent; the chat goes to a person.
+- Media jobs run on the queue, are copied to R2, and video is billed on the length actually returned.
 
 ### Database changes
-New tables `channel_connections`, `conversations`, `messages`; new column `bookings.conversation_id`.
+New tables `ai_generations`, `ai_reservations`, `ai_spend`, `ai_media`, `video_projects`, `video_scenes`, `ai_approvals`, `ai_conversation_marks`. New columns `businesses.ai_settings`, `businesses.setup_chat`, `conversations.sentiment`, `conversations.language`, `customers.ai_notes`. 13 skills are added if missing.
 
-### Fixed along the way
-The hourly upload clean-up did not count bookable item pictures as used, so it deleted them after 7 days. It does now. **Pictures already deleted must be uploaded again.**
+### Install
+1. Back up the database, then copy the files over your project.
+2. `php artisan migrate --force` (or `database/sql/2026_12_27_ai_platform.sql`, not both).
+3. `php artisan db:seed --class=FeatureSeeder --force`
+4. `php artisan optimize:clear` on the web app and the worker.
+5. Run the worker as `php artisan queue:work --timeout=300 --max-time=3600` and keep the scheduler running.
+
+### Environment variables
+No new ones needed. Set `DB_QUEUE_RETRY_AFTER=330` so the queue does not hand a long video job to a second worker.
+
+### API setup
+Keys are added in Admin > AI, never in files.
+1. Chat: any listed company. Choose a model that reads pictures for image search.
+2. Voice notes: a "Voice note to text" model on an OpenAI-compatible service that offers `/audio/transcriptions`.
+3. Pictures, video and voiceover: fal.ai. Check current prices on fal.ai before typing them in.
+
+| Task | fal.ai model ID | Price unit | Note |
+| --- | --- | --- | --- |
+| Image generation | `fal-ai/nano-banana` | picture | about $0.0398 when checked |
+| Image editing | `fal-ai/nano-banana/edit` | picture | |
+| Video from text | `fal-ai/kling-video/v2.5-turbo/pro/text-to-video` | second | lengths `5,10` |
+| Video from a picture | `fal-ai/kling-video/v2.6/pro/image-to-video` | second | lengths `5,10`, picture field `start_image_url`, about $0.07, send shape off |
+| Voiceover | `fal-ai/elevenlabs/tts/eleven-v3` | 1,000 characters | about $0.10 |
+| Joining scenes | `fal-ai/ffmpeg-api/merge-videos` | second | price required |
+| Adding the voice | `fal-ai/ffmpeg-api/merge-audio-video` | second | price required |
+| Captions | `fal-ai/workflow-utilities/auto-subtitle` | second | price required |
+
+4. Set a monthly platform spending cap. **Video stays off until you do.**
+5. Each owner switches the assistant on at `/app/assistant`, and each channel needs automatic replies on.
+
+### Testing
+- `php tests/smoke/ai_smoke.php` (passed here).
+- `php artisan test tests/Feature/AiLimitsTest.php` (written, not run here).
+- Live: make one picture, one 5 second video and one chat order, then compare Admin > AI > Usage with your fal.ai and chat company bills.
 
 ### Limitations
-- No WhatsApp message templates: after 24 hours you must wait for the customer to write.
-- X: pictures only when sending, no delivery or read receipts, no group chats, no encrypted X Chat, delay up to the polling interval.
-- Customer typing is not shown; only teammates'.
-- Replying from the WhatsApp, Instagram or Messenger app does not switch a chat to "team replying". Use Take over.
-- Instagram, Messenger and X cannot receive every file type; the inbox says which.
-- Automatic availability answers cover photos and links only, not typed questions.
+- Only fal.ai makes media. Another company needs a new driver behind `MediaDriver`.
+- Plan 1 allows 8 second videos, so with a 5/10 second model it can make one 5 second scene.
+- Video editing means changing, reordering, removing or redoing scenes, and changing voice or captions. No trimming.
+- Captions need a voiceover. A video made from a picture takes that picture's shape.
+- The assistant never changes prices or stock and never moves money back; approving a refund only marks the order.
+- Voice note length is estimated from file size for cost records.
+- Media models have no Test button; make one item instead.
+- An account with no plan (billing not set up) has no allowance limits from plans; spending caps still apply.
+- Skills for business manager, marketing, newsletter and support assistant are stored; those features are not built yet.
 
 ### Next steps
-Meta business verification and app review; decide on X Chat; WhatsApp templates.
+Stage 8.
+
+
+## Channels by plan and plan cards
+
+- Each platform is a feature (`channel_whatsapp`, `channel_instagram`, `channel_messenger`, `channel_x`). Switch it per plan in the admin Features matrix. Per-customer overrides and global pause also apply.
+- Checks live in `PlanLimits::platformBlock` / `connectBlock` and `Channels::block`: connecting, sending (including queued messages) and AI replies. Incoming messages are still stored.
+- A paused platform stays connected. No automatic disconnect happens.
+- Plan cards no longer list features; the comparison table does.
+- Update: back up the database, copy the files, run `php artisan migrate --force`, `php artisan view:clear`, `php artisan queue:restart`. No new environment variables.
+- To test: turn one platform off for a test plan, check the pricing table, try to connect it, and send from an existing conversation on it. Turn it back on and send again.
+
+## Help, newsletter, blog and push notifications
+
+### Install this update
+1. Back up the database, then copy the files over your project.
+2. `composer require symfony/html-sanitizer` (needed: it cleans everything written in the editor).
+3. `php artisan migrate --force` and then `php artisan optimize:clear`. Restart the queue worker.
+
+There is no `.sql` version of this migration, so it must be run with `artisan migrate`.
+
+### Help: one source, the database
+Edit it in **Admin > Help, blog and careers**.
+
+| What the visitor sees | Where you edit it |
+|---|---|
+| `/help` article list, search and article pages | Help articles |
+| "Common questions" on the home, pricing and help pages | Common questions (tick "Show on") |
+| Questions and articles in the support pop-up | Common questions (tick "Support pop-up") and Help articles (all published ones) |
+| "Before you choose" on the plan page | Common questions (tick "Choose a plan page") |
+| "What to get ready" on the channel cards of `/help` | The four "Get ready to connect ..." articles |
+| "Help with this page" link in the dashboard | A help article with "Also link it from" set to that page |
+
+Changes show on the next page load (the pop-up reloads them each time it opens). Drafts and future-dated items stay hidden.
+The words in `resources/content/marketing.php` under `faq` and in `resources/content/help.php` are only the starting text
+that the migrations copy once; editing those files afterwards changes nothing.
+
+**Who can edit.** `help.manage` covers help articles and common questions; `content.manage` covers blog and careers.
+Change this in **Admin > Roles**. The migration gives `help.manage` to every role that already had `content.manage`,
+so nobody loses access. Super Admin has both.
+
+### Rich text editor
+Help, common questions, blog posts, job openings and newsletters use **Jodit** (free, MIT licence), served from
+`public/vendor/jodit`, so there is no account or API key. Formatting, colours, lists, links, tables, pictures, a button,
+preview and HTML source are available. Pictures upload to Cloudflare R2 (PNG, JPG or WebP, up to 5 MB), so the `R2_*`
+variables and the CORS rule must be set. Scripts, event handlers, iframes (including video embeds) and unsafe styles are
+removed when saved; link to a video instead. Older Markdown articles and block newsletters open in the editor already
+formatted and are converted when you save them.
+
+### Newsletters and the blog
+- **Admin > Newsletters > New newsletter.** `{name}`, `{email}` and `{app}` are filled in for each reader.
+- Drafts autosave. "Send test to me" emails you a copy. "Schedule" sends it (now, or at the UTC time you give).
+- **Using a newsletter as a blog post** (your choice, per newsletter):
+  - tick "Also use as a blog post when it is sent", or
+  - press "Save and publish on blog now" (no email goes out), or
+  - press **Add to blog** / **Remove** in the newsletter list, including for ones already sent.
+- The blog copy says "there" for `{name}`, leaves `{email}` empty, takes the first picture as its cover, and appears under
+  the category "Newsletter". Pressing "Add to blog" or "Update the blog post" again overwrites edits made to that post
+  in Admin > Help, blog and careers.
+- Sending needs the queue worker, the scheduler (`shopbridge:growth` runs every minute) and Brevo.
+
+### Push notifications: how they work
+**Set up once**
+1. Run `php artisan shopbridge:vapid`. Copy the two lines it prints into `.env` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`).
+   Keep the same pair: changing it silently disconnects every browser already signed up.
+2. The site must be on HTTPS (`localhost` also works), with the queue worker and scheduler running.
+
+**Turning it on (each user, each browser)**
+The user opens **Notifications** in the dashboard and presses "Turn on notices in this browser" (the button only shows when
+the VAPID keys are set). The browser asks for permission, installs `public/sw.js`, and gives us a private push address,
+saved in the `push_subscriptions` table.
+
+**What happens when something occurs**
+1. `App\Services\Notify\Notifier` saves the notice in `app_notifications` (the in-app list).
+2. If the user allows browser notices and it is not their quiet hours (default 21:00 to 08:00 in their time zone), the
+   server sends an **empty** signal to the browser's push service (Google, Mozilla, Microsoft or Apple).
+3. `sw.js` wakes up, asks our server for the newest unread notice and shows it. No message text passes through the push company.
+4. Clicking it opens the right page. Addresses the push service reports as gone are deleted.
+
+**What triggers a notice**
+| Trigger | When |
+|---|---|
+| New order (owner and managers) | Straight away, through the queue |
+| Support team reply | Straight away, at most one an hour |
+| Your announcement: **Admin > Notifications and email** (everyone, one plan or one country) | At the time you set (checked every minute) |
+| Reminders (finish setup, add a product, connect a channel or payments, billing, AI limit and so on) | Checked hourly; at most one a day, the same one at most 3 times, 3 days apart |
+
+Reminder wording can be edited or switched off in **Admin > Notifications and email**.
+
+**Limits.** A push held back by quiet hours is not sent later (the notice stays in the in-app list). If the user is logged out,
+the browser shows a general "You have a new notice". iPhone and iPad only allow web push for sites added to the Home Screen
+with a web app manifest, which this project does not have yet. Browser push is for Shopbridge's users (shop owners and
+their team), not for their shoppers.
+
+### Fixed along the way
+- `routes/support.php` was never loaded, so the support pop-up and `/admin/support` returned "not found". It is now
+  loaded at the end of `routes/web.php`. If your live `bootstrap/app.php` already loads it, remove one of the two.
+  `/admin/support` has no menu link yet.
+- "Help with this page" did not appear on some pages (Business, Billing).

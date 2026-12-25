@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
+use App\Services\Ai\Models;
 use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,20 @@ class PlanController extends Controller
     {
         $this->authorize('plans.edit');
 
-        return view('admin.plans.form', ['plan' => $plan ?? new Plan(['yearly_discount' => 20, 'active' => true])]);
+        return view('admin.plans.form', ['plan' => $plan ?? new Plan(['yearly_discount' => 20, 'active' => true]), 'worst' => $plan?->exists ? $this->worstCase($plan) : null]);
+    }
+
+    /** The most one account on this plan could cost in pictures and video in a month, at the dearest switched-on model. */
+    private function worstCase(Plan $plan): array
+    {
+        $quota = DB::table('plan_features')->where(['plan_id' => $plan->id, 'enabled' => true])->pluck('quota', 'feature_key');
+        $dearest = fn (array $kinds) => (float) collect(Models::all())->filter(fn ($m) => in_array($m['kind'], $kinds, true) && Models::usable($m))->max('price');
+        $rows = [];
+        foreach (['Video' => ['video_seconds_per_month', ['video', 'image_to_video'], 'seconds'], 'Pictures' => ['ai_images', ['image', 'image_edit'], 'pictures']] as $label => [$key, $kinds, $unit]) {
+            $rows[] = ['label' => $label, 'unit' => $unit, 'quota' => $quota->has($key) ? $quota[$key] : 0, 'unlimited' => $quota->has($key) && $quota[$key] === null, 'price' => $dearest($kinds)];
+        }
+
+        return $rows;
     }
 
     public function save(Request $request, ?Plan $plan = null)

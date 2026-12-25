@@ -13,7 +13,7 @@ abstract class Driver implements MessagingChannel
     protected const MB = 1048576;
 
     /** Attachments are only fetched from the platforms' own servers. */
-    private const HOSTS = ['fbcdn.net', 'fbsbx.com', 'facebook.com', 'cdninstagram.com', 'instagram.com', 'whatsapp.net', 'twimg.com', 'x.com', 'twitter.com'];
+    private const HOSTS = ['fbcdn.net', 'fbsbx.com', 'facebook.com', 'cdninstagram.com', 'instagram.com', 'whatsapp.net', 'twimg.com', 'x.com', 'twitter.com', 'zernio.com'];
 
     protected function http(?string $token = null): PendingRequest
     {
@@ -63,7 +63,8 @@ abstract class Driver implements MessagingChannel
                 throw new ChannelException('The attachment is at an address that is not the platform’s.');
             }
             $http = Http::timeout(60)->withOptions(['allow_redirects' => false, 'stream' => true]);
-            $r = ($token ? $http->withToken($token) : $http)->get($url);
+            $auth = $this->tokenFor($url, $token);
+            $r = ($auth ? $http->withToken($auth) : $http)->get($url);
             if ($r->status() >= 300 && $r->status() < 400 && $r->header('Location')) {
                 $url = $r->header('Location');
                 continue;
@@ -83,6 +84,11 @@ abstract class Driver implements MessagingChannel
             return $data;
         }
         throw new ChannelException('The attachment redirects too many times.');
+    }
+
+    protected function tokenFor(string $url, ?string $token): ?string
+    {
+        return $token;
     }
 
     public function contactName(ChannelConnection $c, string $contactId): ?string

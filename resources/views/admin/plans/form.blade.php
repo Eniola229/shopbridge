@@ -23,4 +23,15 @@
   <button class="btn btn-primary">Save plan</button>
 </form>
 </div></div>
+@if ($worst)
+<div class="card"><div class="card-body"><h2 class="h6">Worst-case AI cost per account each month</h2>
+  <p>Plan price: USD {{ number_format($plan->monthly_minor / 100, 2) }}</p>
+  @php $total = 0; @endphp
+  @foreach ($worst as $r)
+    @php $total += $r['unlimited'] ? 0 : $r['quota'] * $r['price']; @endphp
+    <div>{{ $r['label'] }}: @if ($r['unlimited'])no limit set, so the cost has no ceiling@elseif (! $r['price'])no priced model yet@else{{ $r['quota'] }} {{ $r['unit'] }} at USD {{ $r['price'] }} = USD {{ number_format($r['quota'] * $r['price'], 2) }}@endif</div>
+  @endforeach
+  <p class="mb-0 mt-2"><strong>Pictures and video together: USD {{ number_format($total, 2) }}</strong>. Chat, voice and joining scenes are extra and are held by the <a href="{{ route('admin.ai.index') }}">spending caps</a>.</p>
+</div></div>
+@endif
 @endsection

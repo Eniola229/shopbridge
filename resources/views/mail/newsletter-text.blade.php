@@ -1,0 +1,3 @@
+{!! $plain !!}
+
+Unsubscribe: {!! $unsubscribe !!}

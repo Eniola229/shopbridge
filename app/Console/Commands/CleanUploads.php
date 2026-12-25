@@ -11,6 +11,7 @@ use App\Models\Upload;
 use App\Models\User;
 use App\Services\R2Storage;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 /** Removes uploads that were never finished, and pictures nothing uses any more. */
 class CleanUploads extends Command
@@ -42,7 +43,10 @@ class CleanUploads extends Command
                     : Product::withoutGlobalScopes()->where('business_id', $upload->business_id)->whereJsonContains('images', $upload->r2_key)->exists()
                         || BookableItem::withoutGlobalScopes()->where('business_id', $upload->business_id)->whereJsonContains('images', $upload->r2_key)->exists()
                         || Business::whereKey($upload->business_id)->where('logo_key', $upload->r2_key)->exists()
-                        || Message::withoutGlobalScopes()->where('media_key', $upload->r2_key)->exists();
+                        || Message::withoutGlobalScopes()->where('media_key', $upload->r2_key)->exists()
+                        // Made in AI Studio, or the starting picture of a video.
+                        || DB::table('ai_media')->where('result_key', $upload->r2_key)->exists()
+                        || DB::table('video_projects')->where('source_key', $upload->r2_key)->exists();
                 if (! $used) {
                     // Chat files live in the private bucket.
                     $removed += $this->remove($upload->purpose === 'chat' ? $r2->private() : $r2, $upload);

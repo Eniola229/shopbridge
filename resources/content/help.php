@@ -1,0 +1,14 @@
+<?php
+
+/* Starter help articles. slug => [topic, dashboard page, title, summary, body in Markdown]. Edit them in Admin > Content. */
+return [
+    'getting-started' => ['Getting started', 'app.dashboard', 'Set up your shop', 'The steps from a new account to your first sale.', "1. Open **Home** and follow the setup steps. You can skip one and come back.\n2. Add at least one product.\n3. Connect your payment account under **Accounts**.\n4. Connect a channel under **Channels**.\n5. Switch on the **AI assistant** when your details are correct."],
+    'add-products' => ['Products', 'app.products', 'Add a product', 'Name, price, pictures and stock.', "Open **Products**, then **Add a product**. Fill in each step and publish.\n\nStock is tracked under **Inventory**. A draft product is not offered to customers."],
+    'take-payments' => ['Payments', 'app.connections', 'Take customer payments', 'Connect your own payment account.', "Open **Accounts**, choose a provider and paste the keys from that provider. Press **Test connection**, then add the webhook address shown there to the provider.\n\nAn order is marked paid only after the provider confirms it."],
+    'delivery' => ['Shipping', 'app.business', 'Delivery fees and carriers', 'Delivery zones and carrier accounts.', "Set delivery zones on the **Business** page, one per line: name, countries, fee, free over.\n\nCarrier accounts are connected under **Accounts**."],
+    'connect-channels' => ['Messaging', 'app.channels', 'Connect a channel', 'Where customer messages come from.', "Open **Channels** and follow the guide on the card for each platform. Which platforms you can connect depends on your plan."],
+    'ai-assistant' => ['AI', 'app.assistant', 'The AI assistant', 'What it can do and how to stay in control.', "Open **AI assistant** and choose what it may do: not allowed, ask me first, or allowed.\n\nIt reads prices and stock from your records. Take over a chat in the **Inbox** at any time."],
+    'billing' => ['Billing', 'app.billing', 'Plans and billing', 'Change plan and download invoices.', "Open **Billing** to see your plan, change it or download invoices. Prices are charged in US dollars."],
+    'automations' => ['Growth', 'app.growth', 'Automations and campaigns', 'Reminders, follow-ups and offers.', "Open **Marketing**. Switch on the automations you want.\n\nOffers and campaigns go only to customers marked as having agreed to marketing. Chat messages are sent only while the platform's reply window is open."],
+    'troubleshooting' => ['Troubleshooting', null, 'Something is not working', 'First checks before writing to us.', "- A message did not send: the reply window may have closed. The inbox shows the reason.\n- A payment is still pending: check the webhook address in your provider.\n- A picture did not upload: check the file size allowed by your plan."],
+];

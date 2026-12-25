@@ -35,6 +35,15 @@
         <p class="small text-body-secondary px-2 mb-0" id="ib-typing"></p>
         <p class="alert alert-warning m-2" id="ib-closed" hidden>The reply window has closed. You can write again after the customer sends a message.</p>
         @if ($canReply)
+        <div class="px-2" id="ib-tpl-bar" hidden><button type="button" class="btn btn-sm btn-outline-primary" id="ib-tpl-open" aria-expanded="false" aria-controls="ib-tpl">Send a template</button></div>
+        <div id="ib-tpl" class="p-2 border-top" hidden>
+          <p class="small text-danger mb-1" id="ib-tpl-error" role="alert"></p>
+          <select class="form-select mb-2" id="ib-tpl-list" aria-label="Template"></select>
+          <p class="small border rounded p-2 mb-2" id="ib-tpl-preview" style="white-space:pre-wrap" hidden></p>
+          <div id="ib-tpl-fields"></div>
+          <p class="small text-body-secondary mb-2">WhatsApp may charge for template messages.</p>
+          <button type="button" class="btn btn-primary btn-sm" id="ib-tpl-send" disabled>Send template</button>
+        </div>
         <form id="ib-form" class="p-2 border-top">
           <p class="small text-danger mb-1" id="ib-error" role="alert"></p>
           <div id="ib-attached" class="small mb-1" hidden><span></span> <button type="button" class="btn btn-sm btn-link">Remove</button></div>
@@ -116,5 +125,5 @@
   }
 </style>
 <script src="{{ asset('js/uploader.js') }}"></script>
-<script src="{{ asset('js/inbox.js') }}"></script>
+<script src="{{ asset('js/inbox.js') }}?v=3"></script>
 @endpush

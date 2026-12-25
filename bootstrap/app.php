@@ -18,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
         $middleware->append(UseAdminSessionCookie::class);
         $middleware->appendToGroup('web', \App\Http\Middleware\ReadOnlyImpersonation::class);
-        $middleware->validateCsrfTokens(except: ['webhooks/*']);
+        $middleware->validateCsrfTokens(except: ['webhooks/*', 'unsubscribe/*']);
         $middleware->redirectGuestsTo(fn ($request) => route($request->routeIs('admin.*') ? 'admin.login' : 'login'));
         $middleware->redirectUsersTo(fn ($request) => route($request->routeIs('admin.*') ? 'admin.dashboard' : 'app.dashboard'));
     })

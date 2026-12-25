@@ -4,7 +4,7 @@
   if (!root || !window.SupportChat) return;
   var S = window.SupportChat, el = S.el, button = S.button;
   var api = S.client(root.dataset.base.replace(/\/$/, ''));
-  var faq = JSON.parse(root.dataset.help || '[]'), topics = JSON.parse(root.dataset.topics || '[]'), team = JSON.parse(root.dataset.team || '[]');
+  var help_items = null, help_draws = [], topics = JSON.parse(root.dataset.topics || '[]'), team = JSON.parse(root.dataset.team || '[]');
   var open = false, view = 'home', current = null, tickets = [], ticket = null, state = '', run = 0, sending = false, expired = false;
 
   var paths = {
@@ -47,13 +47,27 @@
     field.append(input, icon('search')); wrap.append(field, results);
     function draw() {
       var q = input.value.trim().toLowerCase(); results.textContent = '';
-      var hits = faq.filter(function (f) { return !q || (f[0] + ' ' + f[1]).toLowerCase().indexOf(q) > -1; });
+      if (!help_items) { results.append(el('p', 'sp-empty', 'Loading help...')); return; }
+      var hits = help_items.filter(function (f) { return !q || (f.title + ' ' + f.summary + ' ' + f.text).indexOf(q) > -1 || f.title.toLowerCase().indexOf(q) > -1; });
       if (!q && limit) hits = hits.slice(0, limit);
-      hits.forEach(function (f) { results.append(row(f[0], '', function () { article(f); })); });
+      hits.forEach(function (f) { results.append(row(f.title, '', function () { article(f); })); });
       if (!hits.length) results.append(el('p', 'sp-empty', 'No help article matches. Send us a message instead.'));
     }
-    input.oninput = draw; draw();
+    input.oninput = draw; help_draws.push(draw); draw();
     return wrap;
+  }
+  function loadHelp() {
+    fetch(root.dataset.base.replace(/\/$/, '') + '/help', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (data) {
+        help_items = data.items.map(function (f) {
+          var box = document.createElement('template'); box.innerHTML = f.html;
+          f.text = box.content.textContent.toLowerCase();
+          return f;
+        });
+        help_draws.forEach(function (d) { d(); });
+      })
+      .catch(function () { help_items = help_items || []; help_draws.forEach(function (d) { d(); }); });
   }
   searchCard.append(helpSearch(3));
   var cards = el('div', 'sp-cards'); cards.append(start, recent, searchCard);
@@ -74,7 +88,10 @@
   function article(f) {
     cameFrom = view === 'home' ? 'home' : 'help';
     articleBody.textContent = '';
-    articleBody.append(el('h3', '', f[0]), el('p', '', f[1]), el('p', 'sp-empty', 'Still stuck?'), button('Send us a message', function () { openChat(null); }, 'sp-primary'));
+    // Cleaned on the server (App\\Support\\RichText) before it is sent.
+    var text = el('div', 'sp-rich'); text.innerHTML = f.html;
+    text.querySelectorAll('a').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener'; });
+    articleBody.append(el('h3', '', f.title), text, el('p', 'sp-empty', 'Still stuck?'), button('Send us a message', function () { openChat(null); }, 'sp-primary'));
     go('article');
   }
 
@@ -131,7 +148,7 @@
   function toggle(on) {
     open = on; panel.hidden = !on; root.classList.toggle('sp-isopen', on);
     launcher.setAttribute('aria-label', on ? 'Close support' : 'Open support'); launcher.setAttribute('aria-expanded', on);
-    if (on) { load(); refresh(); }
+    if (on) { load(); refresh(); loadHelp(); }
   }
   function go(name) {
     view = name; menu.hidden = true; emojis.hidden = true;

@@ -40,7 +40,20 @@ class SetupController extends Controller
             if ($step === 'branding') {
                 $rules['logo_key'] = ['nullable', 'string', Rule::in(Upload::where('purpose', 'product')->whereNotNull('verified_at')->pluck('r2_key')->push($business->logo_key)->filter())];
             }
-            $business->forceFill($request->validate($rules));
+            if ($step === 'assistant') {
+                foreach (\App\Services\Ai\Permissions::ACTIONS as $key => [, , $choices]) {
+                    $rules['permissions.'.$key] = ['sometimes', Rule::in($choices)];
+                }
+            }
+            $data = $request->validate($rules);
+            if (isset($data['permissions'])) {
+                $saved = json_decode((string) $business->ai_settings, true) ?: [];
+                $after = ['permissions' => $data['permissions']] + $saved;
+                $business->forceFill(['ai_settings' => json_encode($after)]);
+                \App\Services\AuditLogger::log('ai.permissions_changed', $business, $saved, $after);
+                unset($data['permissions']);
+            }
+            $business->forceFill($data);
             // Item, payments and shipping count only when the record really exists.
             if (! in_array($step, ['item', 'payments', 'shipping'], true)) {
                 $state['done'] = array_values(array_unique([...$state['done'], $step]));

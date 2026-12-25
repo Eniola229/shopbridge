@@ -22,7 +22,7 @@ class SiteController extends Controller
 
     public function home(Request $request)
     {
-        return $this->page('site.home', Brand::name().': sell through conversations', $this->content()['hero']['sub'], ['home' => true, 'plans' => \App\Models\Plan::forSite(), 'interval' => $request->query('interval') === 'year' ? 'year' : 'month']);
+        return $this->page('site.home', Brand::name().': sell through conversations', $this->content()['hero']['sub'], ['home' => true, 'faqs' => \App\Support\HelpCentre::faqs('home'), 'plans' => \App\Models\Plan::forSite(), 'interval' => $request->query('interval') === 'year' ? 'year' : 'month']);
     }
 
     public function features()
@@ -40,14 +40,10 @@ class SiteController extends Controller
     public function pricing(Request $request)
     {
         return $this->page('site.pricing', 'Pricing', 'Plans and prices.', [
+            'faqs' => \App\Support\HelpCentre::faqs('pricing'),
             'plans' => \App\Models\Plan::forSite(),
             'interval' => $request->query('interval') === 'year' ? 'year' : 'month',
         ]);
-    }
-
-    public function help()
-    {
-        return $this->page('site.help', 'Help', 'Answers to common questions.');
     }
 
     public function legal(string $slug)
@@ -78,7 +74,12 @@ class SiteController extends Controller
     public function sitemap()
     {
         $c = $this->content();
-        $urls = [route('home'), route('features'), route('pricing'), route('help'), route('contact')];
+        $urls = [route('home'), route('features'), route('pricing'), route('help'), route('contact'), route('blog'), route('careers')];
+        foreach (['help' => 'help.article', 'post' => 'blog.post', 'job' => 'careers.job'] as $type => $name) {
+            foreach (ContentController::live($type)->pluck('slug') as $slug) {
+                $urls[] = route($name, $slug);
+            }
+        }
         foreach (array_keys($c['features']) as $slug) {
             $urls[] = route('feature', $slug);
         }

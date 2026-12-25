@@ -33,7 +33,7 @@
     <div class="pz-studio-head">
       <span class="pz-studio-tag"><x-icon name="megaphone" /> {{ \App\Support\Brand::name() }} Studio</span>
       <strong>Selling is easier with good pictures, videos and flyers.</strong>
-      <span>Say what you sell and get posts and adverts to share. The studio arrives in a later release.</span>
+      <span>Say what you sell and get posts and adverts to share.</span>
     </div>
     <ul class="pz-studio-cards">
       <li><span class="pz-studio-ico"><x-icon name="megaphone" /></span><div><b>Ads</b><small>Short adverts for WhatsApp, Instagram and Facebook</small></div></li>
@@ -90,12 +90,12 @@
     @include('partials.pricing-switch')
     @include('partials.plan-cards', ['mode' => 'home'])
   </div>
-  <p style="margin-top:28px"><a class="pz-btn pz-btn-ghost" href="{{ route('pricing') }}">Compare all plans <x-icon name="arrow-right" /></a></p>
+  <p style="margin-top:28px"><a class="pz-btn pz-btn-ghost" href="{{ route('pricing') }}#compare">Compare plans <x-icon name="arrow-right" /></a></p>
 </section>
 
 <section class="pz-section pz-wrap pz-faq-split">
   <div><span class="pz-eyebrow">Questions</span><h2>Got a question?</h2><p class="pz-lead">Quick answers in plain words.</p><a class="pz-btn pz-btn-ghost" href="{{ route('help') }}">Visit the help centre</a></div>
-  <div class="pz-faq">@foreach ($c['faq'] as [$q, $a])<details name="faq" @if ($loop->first) open @endif><summary>{{ $q }}</summary><p>{{ $a }}</p></details>@endforeach</div>
+  <div class="pz-faq">@foreach ($faqs as $f)<details name="faq" @if ($loop->first) open @endif><summary>{{ $f->title }}</summary><div class="pz-rich">{!! \App\Support\RichText::render($f->body, $f->format) !!}</div></details>@endforeach</div>
 </section>
 
 <section class="pz-wrap"><div class="pz-cta pz-reveal"><x-mascot :size="110" mood="wave" /><h2>Your shop can start today.</h2><p>Create your account and add your first product.</p><a class="pz-btn pz-btn-primary pz-btn-lg" href="{{ route('register') }}">Get started <x-icon name="arrow-right" /></a></div></section>

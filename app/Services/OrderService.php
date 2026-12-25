@@ -26,7 +26,8 @@ class OrderService
     public function create(Customer $customer, array $lines, ?string $note = null, ?string $code = null, ?string $zone = null): Order
     {
         return DB::transaction(function () use ($customer, $lines, $note, $code, $zone) {
-            $business = auth('web')->user()->business();
+            // The assistant creates orders from a queued job, where nobody is signed in.
+            $business = auth('web')->user()?->business() ?? Business::findOrFail($customer->business_id);
             $order = Order::create(['customer_id' => $customer->id, 'reference' => 'SB-'.Str::upper(Str::random(10)), 'status' => 'pending_payment', 'currency' => $business->currency, 'total_minor' => 0, 'note' => $note]);
             $this->fill($order, $customer, $lines, $code, $zone);
             $this->record($order, null, 'pending_payment');

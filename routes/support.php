@@ -14,6 +14,7 @@ $chat = function (): void {
 Route::middleware(['web', 'auth:web', 'not.suspended', 'verified'])->prefix('app/support')->name('app.support.')->group(function () use ($chat) {
     $chat();
     Route::get('/tickets', [S::class, 'index'])->name('index');
+    Route::get('/help', [S::class, 'help'])->middleware('throttle:60,1,support-help')->name('help');
     Route::post('/tickets/{ticket}/forms/{message}', [S::class, 'answer'])->whereUuid(['ticket', 'message'])->middleware('throttle:10,1,support-form')->name('answer');
     Route::post('/tickets', [S::class, 'store'])->middleware('throttle:5,10,support-new')->name('store');
 });

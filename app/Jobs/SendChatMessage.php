@@ -20,7 +20,8 @@ class SendChatMessage implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable;
 
     // Never retried by itself: a timeout may already have reached the customer. The seller presses Retry.
-    public int $tries = 1;
+    // Only a rate limit releases the job (nothing was sent); the claim below stops any other repeat.
+    public int $tries = 4;
 
     public function __construct(public string $messageId)
     {
@@ -36,11 +37,25 @@ class SendChatMessage implements ShouldQueue
         $to = $m->conversation()->withoutGlobalScope('business')->firstOrFail();
         $c = $to->channelConnection()->withoutGlobalScope('business')->firstOrFail();
         try {
-            $human = $outbox->window($to, $m->sender === 'user');
+            // The plan may have changed while the message waited in the queue.
+            if ($why = Channels::block($c)) {
+                throw new ChannelException($why);
+            }
+            $human = $m->template ? false : $outbox->window($to, $m->sender === 'user');
             $externalId = Channels::driver($c->channel)->send($c, $to, [
-                'type' => $m->type, 'text' => $m->body, 'name' => $m->media_name, 'mime' => $m->media_mime,
-                'url' => $media->url($m, 60), 'body' => fn () => $media->bytes($m),
+                'key' => $m->id, 'type' => $m->type, 'text' => $m->body, 'name' => $m->media_name, 'mime' => $m->media_mime,
+                'url' => $m->media_key ? $media->url($m, 60) : null, 'body' => fn () => $media->bytes($m), 'template' => $m->template,
             ], $human);
+        } catch (\App\Services\Channels\RateLimited $e) {
+            if ($this->attempts() < $this->tries) {
+                $m->update(['sent_at' => null]);
+                $this->release($e->retryAfter);
+            } else {
+                $m->update(['status' => 'failed', 'error' => $e->getMessage()]);
+                $realtime->changed($m->business_id, $m->conversation_id);
+            }
+
+            return;
         } catch (\Throwable $e) {
             report($e);
             $m->update(['status' => 'failed', 'error' => $e instanceof ChannelException ? $e->getMessage() : 'The platform could not be reached.']);

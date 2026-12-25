@@ -22,6 +22,10 @@ return [
     'max_file_mb' => ['Largest file', 'Media', 'MB', 25, 100, 200],
 
     'channels' => ['Connected channels', 'Messaging', 'channels', 2, 4, null],
+    'channel_whatsapp' => ['WhatsApp', 'Messaging', null, true, true, true],
+    'channel_instagram' => ['Instagram', 'Messaging', null, true, true, true],
+    'channel_messenger' => ['Facebook Messenger', 'Messaging', null, true, true, true],
+    'channel_x' => ['X', 'Messaging', null, true, true, true],
     'unified_inbox' => ['Unified inbox and human takeover', 'Messaging', null, true, true, true],
 
     'ai_setup' => ['AI setup assistant', 'AI', null, true, true, true],

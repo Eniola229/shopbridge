@@ -28,6 +28,7 @@
           @endforeach
           <div class="col-6 col-md-3"><div class="border rounded p-3 h-100"><div class="small text-body-secondary">Storage used</div><div class="fs-4 fw-semibold">{{ $b->storage >= 1073741824 ? number_format($b->storage / 1073741824, 2).' GB' : number_format($b->storage / 1048576, 1).' MB' }}</div></div></div>
         </div>
+        <p class="small mb-1">Connected channels: {{ $b->channels ?: 'none' }}. Zernio cost this billing period: {{ $b->zernio_spend === null ? 'not available' : 'USD '.number_format($b->zernio_spend, 2) }}</p>
         @if ($b->order_statuses->isNotEmpty())<p class="small mb-0">Orders by status: {{ $b->order_statuses->map(fn ($n, $status) => ucfirst(str_replace('_', ' ', $status)).' '.$n)->join(', ') }}</p>@endif
       </div>
     </details>

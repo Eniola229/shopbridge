@@ -12,7 +12,7 @@
     'shipping' => ['Off it goes!', 'How will orders travel?'],
     'policies' => ['Clear rules build trust.', 'Set your promises'],
     'assistant' => ['Teach your helper your style.', 'Meet your assistant'],
-    'channels' => ['Let us get you chatting.', 'Where your customers chat'],
+    'channels' => ['A peek at what is next.', 'Where your customers chat'],
     'finish' => ['You did it!', 'Your shop is ready to grow'],
   ];
 @endphp
@@ -79,8 +79,13 @@
         <div class="su-tiles"><a class="su-tile" href="{{ route('app.connections.index') }}"><x-icon :name="$icons[$step]" />Open accounts</a></div>
       @elseif ($step === 'channels')
         @if (auth('web')->user()->isBusinessOwner())<p>Connect the places where customers message you, and reply from one inbox.</p><p><a class="btn btn-outline-primary" href="{{ route('app.channels.index') }}">Connect channels</a></p>@else<p>The business owner connects channels.</p>@endif
+        @include('partials.locked-channels')
       @elseif ($step === 'finish')
         <p>{{ count(array_diff($keys, $done, ['finish'])) ? 'You can finish the remaining steps from your dashboard checklist.' : 'Everything is set up.' }}</p>
+      @endif
+      @if ($step === 'assistant')
+        @include('partials.ai-permissions')
+        <p class="small text-body-secondary">Automatic replies switch on when you connect your first channel.</p>
       @endif
       @if ($step === 'branding')
         <div class="su-field"><label for="logo">Logo</label>
@@ -105,6 +110,7 @@
   <div class="su-card">
     <label for="ask">Stuck? Ask your AI helper</label>
     <div class="su-ask"><input id="ask" maxlength="500" placeholder="Ask for an explanation or wording"><button type="button" class="pz-btn pz-btn-ghost" id="ask-go">Ask</button></div>
+    <p><a href="{{ route('app.setup-chat') }}">Or set things up by chatting with the assistant</a></p>
     <p id="answer" aria-live="polite" style="white-space:pre-line;margin-top:12px"></p><div id="suggestions"></div>
   </div>
   @endif

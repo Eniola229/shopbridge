@@ -24,7 +24,7 @@ class Outbox
         if ($hours === null || $to->last_inbound_at?->gt(now()->subHours($hours))) {
             return false;
         }
-        if ($human && in_array($to->channel, ['messenger', 'instagram'], true) && config('channels.meta.human_agent') && $to->last_inbound_at?->gt(now()->subDays(7))) {
+        if ($human && in_array($to->channel, ['messenger', 'instagram'], true) && config('channels.zernio.human_agent') && $to->last_inbound_at?->gt(now()->subDays(7))) {
             return true;
         }
         throw new ChannelException('The '.$hours.'-hour reply window has closed. You can write again after the customer sends a message.');
@@ -38,8 +38,8 @@ class Outbox
         if ($connection->status === 'disconnected') {
             throw new ChannelException('This channel is disconnected. Connect it again to reply.');
         }
-        if (! Channels::withinLimit($connection)) {
-            throw new ChannelException('Your plan does not cover this channel. Change plan or disconnect another channel.');
+        if ($why = Channels::block($connection)) {
+            throw new ChannelException($why);
         }
         if ($text === '' && ! $file) {
             throw new ChannelException('Write a message or choose a file.');
@@ -87,6 +87,46 @@ class Outbox
             $this->realtime->changed($to->business_id, $to->id);
 
             return $made;
+        });
+    }
+
+    /** An approved WhatsApp template: the one thing that may be sent after the reply window closes. */
+    public function sendTemplate(Conversation $to, string $userId, string $name, string $language, array $values, ?string $token = null): Message
+    {
+        $connection = $to->channelConnection()->withoutGlobalScope('business')->firstOrFail();
+        if ($to->channel !== 'whatsapp') {
+            throw new ChannelException('Templates are for WhatsApp only.');
+        }
+        if ($connection->status === 'disconnected') {
+            throw new ChannelException('This channel is disconnected. Connect it again to reply.');
+        }
+        if ($why = Channels::block($connection)) {
+            throw new ChannelException($why);
+        }
+        $template = collect(app(Templates::class)->approved($connection))->first(fn ($t) => $t['name'] === $name && $t['language'] === $language);
+        if (! $template) {
+            throw new ChannelException('That template is not approved for this number.');
+        }
+        if (strtoupper($template['category'] ?? '') === 'MARKETING' && $to->customer?->marketing_opt_out_at) {
+            throw new ChannelException('This customer has opted out of marketing messages.');
+        }
+        $built = Templates::build($template, $values);
+
+        return DB::transaction(function () use ($to, $userId, $name, $language, $built, $token) {
+            $clientToken = $token ? substr($token, 0, 36).'-t' : null;
+            if ($clientToken && ($old = Message::withoutGlobalScope('business')->where('conversation_id', $to->id)->where('client_token', $clientToken)->first())) {
+                return $old;
+            }
+            $m = new Message(['conversation_id' => $to->id, 'direction' => 'out', 'sender' => 'user', 'user_id' => $userId, 'type' => 'text',
+                'body' => mb_substr($built['text'], 0, 10000), 'status' => 'queued', 'client_token' => $clientToken,
+                'template' => ['name' => $name, 'language' => $language, 'components' => $built['components']]]);
+            $m->business_id = $to->business_id;
+            $m->save();
+            SendChatMessage::dispatch($m->id)->afterCommit();
+            $to->update(['preview' => Str::limit($built['text'], 120), 'last_message_at' => now()]);
+            $this->realtime->changed($to->business_id, $to->id);
+
+            return $m;
         });
     }
 

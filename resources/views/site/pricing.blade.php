@@ -1,5 +1,5 @@
 @extends('layouts.site')
-@push('head')<link rel="stylesheet" href="{{ asset('css/pricing.css') }}?v=2">@endpush
+@push('head')<link rel="stylesheet" href="{{ asset('css/pricing.css') }}?v=3">@endpush
 @push('scripts')<script src="{{ asset('js/pricing.js') }}?v=2" defer></script>@endpush
 @section('content')
 @include('partials.page-media', ['key' => 'pricing.hero', 'label' => 'Pricing'])
@@ -13,5 +13,5 @@
   </section>
   <section class="pz-wrap">@include('partials.compare', ['mode' => 'site'])</section>
 </div>
-<section class="pz-section pz-wrap"><h2 class="pz-center">Questions</h2><div class="pz-faq" style="margin-top:24px">@foreach ($c['faq'] as [$q, $a])<details><summary>{{ $q }}</summary><p>{{ $a }}</p></details>@endforeach</div></section>
+@if ($faqs->isNotEmpty())<section class="pz-section pz-wrap"><h2 class="pz-center">Questions</h2><div class="pz-faq" style="margin-top:24px">@foreach ($faqs as $f)<details><summary>{{ $f->title }}</summary><div class="pz-rich">{!! \App\Support\RichText::render($f->body, $f->format) !!}</div></details>@endforeach</div></section>@endif
 @endsection

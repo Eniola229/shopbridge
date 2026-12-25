@@ -4,6 +4,10 @@
     <button type="button" class="sidebar-toggle js-sidebar-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar"><i class="hamburger align-self-center"></i></button>
     <div class="navbar-collapse collapse">
         <ul class="navbar-nav navbar-align">
+            @if ($area === 'app' && $person)
+            @php $unread = \Illuminate\Support\Facades\DB::table('app_notifications')->where('user_id', $person->id)->whereNull('read_at')->count(); @endphp
+            <li class="nav-item"><a class="nav-link" href="{{ route('app.notifications.index') }}" aria-label="Notifications, {{ $unread }} unread"><x-icon name="inbox" />@if ($unread)<span class="badge bg-danger ms-1">{{ $unread > 99 ? '99+' : $unread }}</span>@endif</a></li>
+            @endif
             @if ($area === 'app' && $person && ($memberships = $person->memberships()->with('business')->get()->filter->business)->count() > 1)
             <li class="nav-item dropdown">
                 <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Switch business"><x-icon name="users" class="me-1" /><span class="d-none d-sm-inline">{{ $person->business()->name }}</span></a>

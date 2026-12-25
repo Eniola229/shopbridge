@@ -23,7 +23,7 @@ class Message extends Model
 
     protected function casts(): array
     {
-        return ['sent_at' => 'datetime', 'media_private' => 'boolean'];
+        return ['sent_at' => 'datetime', 'media_private' => 'boolean', 'template' => 'array'];
     }
 
     public function conversation()

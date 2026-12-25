@@ -4,6 +4,7 @@ namespace App\Services\Channels;
 
 use App\Jobs\AutoAvailabilityReply;
 use App\Jobs\DownloadChatMedia;
+use App\Jobs\SalesAgentReply;
 use App\Models\ChannelConnection;
 use App\Models\Conversation;
 use App\Models\Customer;
@@ -27,6 +28,14 @@ class Ingest
         if (! $c) {
             return;
         }
+        if (str_starts_with($event['type'], 'account.')) {
+            $lost = $event['type'] === 'account.disconnected';
+            if ($c->status !== 'reconnect') {
+                $c->update(['status' => $lost ? 'error' : 'active', 'last_error' => $lost ? 'The platform disconnected this account. Connect it again.' : null]);
+            }
+
+            return;
+        }
         match ($event['type']) {
             'message' => $this->message($c, $event),
             'status' => $this->status($c, $event['id'], $event['status'], $event['error'] ?? null),
@@ -35,10 +44,16 @@ class Ingest
         };
     }
 
-    private function conversation(ChannelConnection $c, array $e): Conversation
+    private function conversation(ChannelConnection $c, array $e): ?Conversation
     {
         $query = fn () => Conversation::withoutGlobalScope('business')->where('channel_connection_id', $c->id);
-        $found = $query()->where(fn ($q) => $q->where('contact_id', $e['contact'])
+        $thread = $e['conversation'] ?? null;
+        $found = $thread ? $query()->where('zernio_conversation_id', $thread)->first() : null;
+        // An echo names no customer, so it can only join a chat already known.
+        if (! $found && $e['contact'] === '') {
+            return null;
+        }
+        $found ??= $query()->where(fn ($q) => $q->where('contact_id', $e['contact'])
             ->when($e['alt'], fn ($q, $alt) => $q->orWhere('contact_alt_id', $alt)))->first();
         if (! $found) {
             DB::table('conversations')->insertOrIgnore([
@@ -48,6 +63,9 @@ class Ingest
             $found = $query()->where('contact_id', $e['contact'])->firstOrFail();
         }
         $fill = [];
+        if ($thread && $found->zernio_conversation_id !== $thread) {
+            $fill['zernio_conversation_id'] = $thread;
+        }
         if ($e['alt'] && ! $found->contact_alt_id) {
             $fill['contact_alt_id'] = $e['alt'];
         }
@@ -74,32 +92,52 @@ class Ingest
 
     public function message(ChannelConnection $c, array $e): void
     {
-        $conversation = $this->conversation($c, $e);
+        if (! $conversation = $this->conversation($c, $e)) {
+            return;
+        }
+        // Our own send reported back before its ID was saved.
+        if ($e['echo'] && ($e['api'] ?? false) && Message::withoutGlobalScope('business')->where('conversation_id', $conversation->id)
+            ->where('direction', 'out')->where('created_at', '>', now()->subMinutes(10))->whereIn('status', ['queued', 'sent', 'delivered', 'read'])
+            ->when($e['media'], fn ($q) => $q->whereNotNull('media_key'), fn ($q) => $q->where('body', $e['text']))->exists()) {
+            return;
+        }
         $at = Carbon::createFromTimestamp($e['at'])->setTimezone(config('app.timezone'));
-        $id = (string) Str::uuid7();
+        // A recovered message takes its own time, so it lands in the right place in the chat.
+        $old = $e['recovered'] ?? false;
+        $id = (string) Str::uuid7($old ? $at : null);
         $created = DB::table('messages')->insertOrIgnore([
             'id' => $id, 'business_id' => $c->business_id, 'conversation_id' => $conversation->id, 'external_id' => $e['id'],
             'direction' => $e['echo'] ? 'out' : 'in', 'sender' => $e['echo'] ? 'user' : 'customer', 'type' => $e['kind'],
             'body' => $e['text'] === null ? null : mb_substr($e['text'], 0, 10000), 'status' => $e['echo'] ? 'sent' : 'received',
-            'sent_at' => $at, 'created_at' => now(), 'updated_at' => now(),
+            'sent_at' => $at, 'created_at' => $old ? $at : now(), 'updated_at' => now(),
         ]);
         if (! $created) {
             return; // delivered twice
         }
         $preview = Str::limit($e['text'] ?? ucfirst($e['kind']), 120);
-        $conversation->update(['preview' => $preview, 'last_message_at' => now()]
+        $newest = ! $old || ! $conversation->last_message_at?->gt($at);
+        $conversation->update(($newest ? ['preview' => $preview, 'last_message_at' => $old ? $at : now()] : [])
             + ($e['echo'] ? [] : ['last_inbound_at' => $conversation->last_inbound_at?->gt($at) ? $conversation->last_inbound_at : $at->min(now())]));
         if (! $e['echo']) {
             Conversation::withoutGlobalScope('business')->whereKey($conversation->id)->increment('unread_count');
             $first = ! $c->last_inbound_at;
-            $c->update(['last_inbound_at' => now()]);
+            if (! $old) {
+                $c->update(['last_inbound_at' => now()]);
+            } elseif ($first) {
+                $c->update(['last_inbound_at' => $at]);
+            }
             if ($first) {
                 Cache::forget('channels:live');
             }
         }
         if ($e['media']) {
-            DownloadChatMedia::dispatch($id, $e['media']);
-        } elseif (! $e['echo'] && preg_match('~https?://~i', (string) $e['text'])) {
+            DownloadChatMedia::dispatch($id, $e['media'], $old);
+        } elseif ($old) {
+            // Too late for an automatic answer; it shows as unread for the team.
+        } elseif (! $e['echo'] && ! ($e['standby'] ?? false) && \App\Services\Ai\SalesAgent::active($c->business_id)) {
+            // A short wait lets several quick messages get one answer.
+            SalesAgentReply::dispatch($id)->delay(now()->addSeconds(5));
+        } elseif (! $e['echo'] && ! ($e['standby'] ?? false) && preg_match('~https?://~i', (string) $e['text'])) {
             AutoAvailabilityReply::dispatch($id);
         }
         $this->realtime->changed($c->business_id, $conversation->id);

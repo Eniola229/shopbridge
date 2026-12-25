@@ -19,6 +19,7 @@ use App\Services\Channels\ChatMedia;
 use App\Services\Channels\Outbox;
 use App\Services\Channels\Realtime;
 use App\Services\Channels\Team;
+use App\Services\Channels\Templates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -111,13 +112,46 @@ class InboxController extends Controller
         });
     }
 
+    public function templates(Request $request, Conversation $conversation, Templates $templates)
+    {
+        abort_if($request->user()->businessRole() === 'viewer', 403);
+        abort_unless($conversation->channel === 'whatsapp', 404);
+
+        return $this->guard(function () use ($conversation, $templates) {
+            $connection = $conversation->channelConnection()->withoutGlobalScope('business')->firstOrFail();
+            abort_if($connection->status === 'disconnected', 422, 'This channel is disconnected.');
+
+            return response()->json(['items' => array_map(fn ($t) => Templates::describe($t), $templates->approved($connection))]);
+        });
+    }
+
+    public function sendTemplate(Request $request, Conversation $conversation, Outbox $outbox)
+    {
+        abort_if($request->user()->businessRole() === 'viewer', 403);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:512'], 'language' => ['required', 'string', 'max:20'],
+            'values' => ['nullable', 'array', 'max:40'], 'values.*' => ['nullable', 'string', 'max:1000'], 'token' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        return $this->guard(function () use ($request, $conversation, $outbox, $data) {
+            $m = $outbox->sendTemplate($conversation, $request->user()->id, $data['name'], $data['language'], $data['values'] ?? [], $data['token'] ?? null);
+            if ($conversation->mode === 'auto') {
+                $this->takeOver($conversation, $request->user(), $outbox);
+            }
+
+            return response()->json(['ids' => [$m->id]]);
+        });
+    }
+
     public function retry(Request $request, Message $message, Outbox $outbox)
     {
         abort_if($request->user()->businessRole() === 'viewer', 403);
         abort_unless($message->direction === 'out' && $message->status === 'failed', 422);
 
         return $this->guard(function () use ($message, $outbox) {
-            $outbox->window($message->conversation, true);
+            if (! $message->template) {
+                $outbox->window($message->conversation, true);
+            }
             $message->update(['status' => 'queued', 'error' => null, 'sent_at' => null]);
             SendChatMessage::dispatch($message->id);
 
@@ -264,13 +298,16 @@ class InboxController extends Controller
         $closes = $hours && $c->last_inbound_at ? $c->last_inbound_at->copy()->addHours($hours) : null;
         $typing = collect((array) Cache::get('typing:'.$c->id, []))->filter(fn ($p, $id) => $id !== $request->user()->id && $p['until'] > time())->pluck('name')->values();
         $customer = $c->customer;
+        $connection = $c->channelConnection()->withoutGlobalScope('business')->first();
+        $blocked = $connection ? Channels::block($connection) : null;
 
         return $this->summary($c) + [
             'phone' => $c->contact_phone,
             'assignee_id' => $c->assigned_user_id,
             'typing' => $typing,
             'limit' => Channels::driver($c->channel)->textLimit(),
-            'closed' => $hours !== null && ! $closes?->isFuture(),
+            'closed' => $blocked !== null || ($hours !== null && ! $closes?->isFuture()),
+            'blocked' => $blocked,
             'closes' => $closes?->isFuture() ? $closes->toIso8601String() : null,
             'customer' => $customer ? [
                 'name' => $customer->name, 'email' => $customer->email, 'phone' => $customer->phone, 'url' => route('app.customers.show', $customer),

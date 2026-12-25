@@ -9,9 +9,11 @@ use App\Models\Subscription;
 use App\Services\Billing\BachsClient;
 use App\Models\Coupon;
 use App\Services\Billing\Pricing;
-use App\Support\SimplePdf;
+use App\Support\Brand;
+use App\Support\InvoicePdf;
 use App\Services\Billing\Subscriptions;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -121,15 +123,21 @@ class BillingController extends Controller
         abort_unless($request->user()->isBusinessOwner(), 403);
         $row = DB::table('billing_invoices')->where('business_id', $request->user()->business()->id)->where('id', $invoice)->first();
         abort_unless($row, 404);
-        $pdf = SimplePdf::make(array_filter([
-            config('shopbridge.name').' invoice '.$row->number, '',
-            'Billed to: '.$request->user()->business()->name.' ('.$request->user()->email.')',
-            'Plan: '.$row->plan_name,
-            $row->period_start ? 'Period: '.substr($row->period_start, 0, 10).' to '.substr((string) $row->period_end, 0, 10) : null,
-            'Paid on: '.substr($row->paid_at, 0, 10),
-            'Total: '.$row->currency.' '.number_format($row->amount_minor / 100, 2),
-            $row->refunded_at ? 'Refunded on: '.substr($row->refunded_at, 0, 10) : null,
-        ], fn ($l) => $l !== null));
+        $date = fn ($v) => Carbon::parse($v)->format('j M Y');
+        $pdf = InvoicePdf::make([
+            'brand' => Brand::name(),
+            'logo' => Brand::logo('light'),
+            'email' => Brand::supportEmail(),
+            'number' => $row->number,
+            'date' => $date($row->paid_at),
+            'status' => 'Paid',
+            'customer' => $request->user()->business()->name,
+            'customer_email' => $request->user()->email,
+            'description' => $row->plan_name.' plan subscription',
+            'period' => $row->period_start && $row->period_end ? 'Billing period: '.$date($row->period_start).' to '.$date($row->period_end) : null,
+            'amount' => $row->currency.' '.number_format($row->amount_minor / 100, 2),
+            'refunded' => $row->refunded_at ? $date($row->refunded_at) : null,
+        ]);
 
         return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$row->number.'.pdf"']);
     }

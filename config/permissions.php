@@ -8,5 +8,6 @@ return [
     'Content' => ['media.manage' => 'Manage website media'],
     'Billing' => ['plans.edit' => 'Manage plans and give them to users', 'features.manage' => 'Manage plan features and overrides', 'coupons.manage' => 'Manage subscription coupons'],
     'AI' => ['ai.manage' => 'Manage AI keys and models'],
+    'Growth' => ['help.manage' => 'Manage help articles and common questions', 'content.manage' => 'Manage blog and careers', 'newsletters.manage' => 'Write and send newsletters', 'notifications.manage' => 'Manage notifications and email templates'],
     'System' => ['audit.view' => 'View the audit log', 'settings.view' => 'View settings', 'settings.edit' => 'Change settings', 'reports.export' => 'Export CSV'],
 ];

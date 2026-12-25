@@ -41,7 +41,6 @@ return [
         ['What is Shopbridge?', 'A platform that helps a business set up its shop and sell through customer conversations.'],
         ['Do I need to know how to code?', 'No. You fill in simple steps and answer questions.'],
         ['Who receives the money when a customer pays?', 'You do, through your own payment account where the provider supports it.'],
-        ['Is everything available today?', 'We are releasing in stages. Accounts and products come first; messaging, payments and AI tools follow.'],
         ['Can a person take over from the assistant?', 'Yes. That is part of the design of the inbox.'],
     ],
     'features' => [
@@ -59,7 +58,7 @@ return [
     ],
     'footer' => [
         'Product' => [['Features', 'features'], ['Online store', 'features/store'], ['AI sales agent', 'features/ai-sales-agent'], ['Pricing', 'pricing']],
-        'Company' => [['Help', 'help'], ['Contact', 'contact']],
+        'Company' => [['Help', 'help'], ['Blog', 'blog'], ['Careers', 'careers'], ['Contact', 'contact']],
         'Legal' => [['Terms of Service', 'legal/terms-of-service'], ['Privacy Policy', 'legal/privacy-policy'], ['Cookie Policy', 'legal/cookie-policy'], ['Refund and Cancellation', 'legal/refund-policy'], ['Acceptable Use', 'legal/acceptable-use-policy']],
     ],
 ];

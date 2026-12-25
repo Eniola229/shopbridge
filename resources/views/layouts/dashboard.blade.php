@@ -14,9 +14,16 @@
         <main class="content reveal-cards">
             <div class="container-fluid p-0">
                 <h1 class="h3 mb-3">@yield('heading', View::yieldContent('title'))</h1>
+                @if ($area === 'app' && ($helpFor = \App\Support\HelpCentre::forRoute(request()->route()?->getName())))
+                <p class="text-end small mb-2"><a href="{{ route('help.article', $helpFor->slug) }}" target="_blank" rel="noopener"><x-icon name="circle-help" /> Help with this page</a></p>
+                @endif
                 <x-alerts />
                 @if (session('impersonator'))
                 <form method="POST" action="{{ route('impersonate.stop') }}" class="alert alert-warning d-flex justify-content-between align-items-center">@csrf<span>Viewing as {{ auth('web')->user()?->email }}. Changes are turned off.</span><button class="btn btn-sm btn-dark">Stop</button></form>
+                @endif
+                @if (($area ?? '') === 'app' && ! request()->routeIs('app.channels.*') && auth('web')->user()?->isBusinessOwner()
+                    && \App\Models\ChannelConnection::where('status', 'reconnect')->exists())
+                <div class="alert alert-warning" role="alert">Your messaging channels need to be connected again. <a class="alert-link" href="{{ route('app.channels.index') }}">Reconnect now</a></div>
                 @endif
                 @yield('content')
             </div>

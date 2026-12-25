@@ -1,6 +1,6 @@
 @props(['area'])
 @php
-    $items = collect(config('menus.'.$area))->filter(fn ($i) => isset($i['header']) || ! isset($i['can']) || Gate::forUser(auth($area === 'admin' ? 'admin' : 'web')->user())->allows($i['can']))->values();
+    $items = collect(config('menus.'.$area))->filter(fn ($i) => isset($i['header']) || ! isset($i['can']) || Gate::forUser(auth($area === 'admin' ? 'admin' : 'web')->user())->any((array) $i['can']))->values();
     // Drop a header that has no visible item under it.
     $items = $items->filter(function ($i, $k) use ($items) {
         if (! isset($i['header'])) { return true; }

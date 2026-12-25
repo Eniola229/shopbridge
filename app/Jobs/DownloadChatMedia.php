@@ -20,7 +20,7 @@ class DownloadChatMedia implements ShouldQueue
 
     public int $tries = 3;
 
-    public function __construct(public string $messageId, public array $ref)
+    public function __construct(public string $messageId, public array $ref, public bool $quiet = false)
     {
     }
 
@@ -49,7 +49,12 @@ class DownloadChatMedia implements ShouldQueue
             $m->update(['error' => mb_substr('Attachment not saved. '.$e->getMessage(), 0, 480)]);
         }
         $realtime->changed($m->business_id, $m->conversation_id);
-        if ($m->media_key && $m->type === 'image' && $m->direction === 'in') {
+        if ($this->quiet) {
+            return;
+        }
+        if ($m->direction === 'in' && \App\Services\Ai\SalesAgent::active($m->business_id)) {
+            SalesAgentReply::dispatch($m->id);
+        } elseif ($m->media_key && $m->type === 'image' && $m->direction === 'in') {
             AutoAvailabilityReply::dispatch($m->id);
         }
     }

@@ -7,6 +7,8 @@ use App\Models\SupportMessage;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\R2Storage;
+use App\Support\HelpCentre;
+use App\Support\RichText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +75,15 @@ class SupportController extends Controller
             'agents' => $this->supportAgents(),
             'others' => SupportTicket::where('user_id', $t->user_id)->whereKeyNot($t->id)->latest('updated_at')->limit(5)->get(),
         ]);
+    }
+
+    /** Common questions and help articles for the pop-up, straight from the database. */
+    public function help()
+    {
+        $item = fn ($row, string $kind) => ['kind' => $kind, 'title' => $row->title, 'summary' => (string) $row->summary, 'html' => RichText::render($row->body, $row->format)];
+
+        return response()->json(['items' => HelpCentre::faqs('popup')->map(fn ($f) => $item($f, 'faq'))
+            ->concat(HelpCentre::live('help')->orderBy('category')->orderBy('title')->get()->map(fn ($a) => $item($a, 'article')))->values()]);
     }
 
     /** The user's own chats, for the pop-up. */

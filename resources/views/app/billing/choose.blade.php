@@ -11,7 +11,7 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Choose your plan | {{ $brand }}</title>
 <link rel="icon" href="{{ \App\Support\Brand::favicon() ?: 'data:,' }}">
-<link rel="stylesheet" href="{{ asset('css/tokens.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/marketing.css') }}"><link rel="stylesheet" href="{{ asset('css/pz-delight.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/pricing.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/choose.css') }}?v=1">
+<link rel="stylesheet" href="{{ asset('css/tokens.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/marketing.css') }}?v=4"><link rel="stylesheet" href="{{ asset('css/pz-delight.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/pricing.css') }}?v=3"><link rel="stylesheet" href="{{ asset('css/choose.css') }}?v=1">
 <script>try{var t=localStorage.getItem('pagezo_color_mode')||localStorage.getItem('pz_theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t)}}catch(e){}</script>
 </head>
 <body class="ch">
@@ -58,14 +58,15 @@
 
     @include('partials.compare', ['mode' => 'billing'])
 
+    @php $faqs = \App\Support\HelpCentre::faqs('billing'); @endphp
+    @if ($faqs->isNotEmpty())
     <section class="ch-faq">
       <h2>Before you choose</h2>
       <div class="pz-faq">
-        <details><summary>When am I charged?</summary><p>When you complete payment. If your plan shows free days, your card is saved first and charged when the trial ends.</p></details>
-        <details><summary>Can I change plans later?</summary><p>Yes. Open Billing and pick another plan. An upgrade is charged straight away.</p></details>
-        <details><summary>What is the difference between monthly and yearly?</summary><p>Yearly is one payment for twelve months. The Yearly tab shows the normal price crossed out, what you pay, and what you save.</p></details>
+        @foreach ($faqs as $f)<details><summary>{{ $f->title }}</summary><div class="pz-rich">{!! \App\Support\RichText::render($f->body, $f->format) !!}</div></details>@endforeach
       </div>
     </section>
+    @endif
 
     @if ($sub && $owner && $sub->bachs_customer_id)<form method="POST" action="{{ route('app.billing.portal') }}" class="ch-manage">@csrf<button class="pz-btn pz-btn-ghost">Manage billing</button></form>@endif
     <div class="ch-history">@include('app.billing.history')</div>

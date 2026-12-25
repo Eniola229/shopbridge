@@ -110,3 +110,9 @@
 .sp-usd{margin:10px 0 0;font-size:.86rem;font-weight:700;color:var(--sp-muted)}
 .sp.is-local .sp-amount strong{font-size:2.35rem}
 @media (max-width:720px){.sp.is-local .sp-th-price b{font-size:.86rem}.sp.is-local .sp-th-price small{display:block}}
+
+/* Billing page: the comparison stays closed until it is clicked. */
+.sp-toggle>summary{list-style:none;cursor:pointer;text-align:center}
+.sp-toggle>summary::-webkit-details-marker{display:none}
+.sp-toggle>summary::after{content:"";display:inline-block;width:10px;height:10px;margin-bottom:12px;border:solid var(--pz-coral);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+.sp-toggle[open]>summary::after{transform:rotate(225deg)}

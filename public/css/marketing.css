@@ -400,3 +400,9 @@ a.pz-card:hover,.pz-cards .pz-card:hover{transform:translateY(-5px);box-shadow:v
   background-position:5% 190px,95% 260px,6% 600px,94% 700px}
 /* narrower screens: two small stickers in the top corners, clear of the text */
 @media (max-width:1240px){.pz-hero-wrap::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg transform='rotate%28-10 60 60%29 translate%2814 14%29 scale%281.9%29' stroke='%23fff' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath fill='%23FF6B5B' d='M6 8h36a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H22l-10 9v-9H6a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4z'/%3E%3Cpath fill='none' d='M14 22h.1M24 22h.1M34 22h.1' stroke-width='5'/%3E%3C/g%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg transform='rotate%2812 60 60%29 translate%2814 14%29 scale%281.9%29' stroke='%23fff' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath fill='%23FFD23F' d='M4 4h20l22 22-20 20L4 24z'/%3E%3Ccircle fill='%23332C9E' cx='15' cy='15' r='4'/%3E%3C/g%3E%3C/svg%3E");background-size:52px;background-position:12px 78px,calc(100% - 12px) 78px}}
+
+/* Text written in the editor */
+.pz-rich img{max-width:100%;height:auto;border-radius:12px}
+.pz-rich table{border-collapse:collapse;max-width:100%}
+.pz-rich td,.pz-rich th{border:1px solid rgba(128,128,128,.35);padding:6px 10px}
+.pz-rich blockquote{border-left:3px solid #FF6B5B;margin-left:0;padding-left:14px}

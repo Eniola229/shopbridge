@@ -46,6 +46,15 @@ class AppServiceProvider extends ServiceProvider
         Mail::extend('brevo_api', fn () => new BrevoApiTransport(config('services.brevo.key')));
         Password::defaults(fn () => Password::min(10)->mixedCase()->numbers());
         Paginator::useBootstrapFive();
+        // A support agent's reply raises a notice, at most one an hour.
+        \App\Models\SupportMessage::created(fn ($m) => rescue(function () use ($m) {
+            $user = $m->sender === 'agent' && ! $m->internal ? User::find(DB::table('support_tickets')->where('id', $m->ticket_id)->value('user_id')) : null;
+            if ($user && ! DB::table('app_notifications')->where('user_id', $user->id)->where('type', 'support')->where('created_at', '>=', now()->subHour())->exists()
+                && ($t = DB::table('notification_templates')->where('key', 'support')->where('enabled', true)->first())) {
+                app(\App\Services\Notify\Notifier::class)->send($user, 'support', $t->title, $t->body, route('app.dashboard', [], false));
+            }
+        }));
+        \App\Models\Order::observe(\App\Observers\OrderGrowthObserver::class);
 
         Event::listen(fn (Verified $event) => $event->user instanceof User ? WelcomeMail::sendTo($event->user) : null);
 
@@ -58,6 +67,19 @@ class AppServiceProvider extends ServiceProvider
 
                     return false;
                 }
+            }
+        });
+
+        // Admin > Notifications and email: a changed subject or an added note for a kind of email.
+        Event::listen(function (MessageSending $event) {
+            $class = $event->data['__laravel_mailable'] ?? null;
+            $t = $class ? rescue(fn () => DB::table('email_templates')->where('key', class_basename($class))->first(), null, false) : null;
+            if ($t?->subject) {
+                $event->message->subject($t->subject);
+            }
+            if ($t?->note && ($html = $event->message->getHtmlBody())) {
+                $note = '<p style="max-width:560px;margin:0 auto;padding:12px 16px;font-family:Arial,sans-serif;font-size:14px">'.nl2br(e($t->note)).'</p>';
+                $event->message->html(str_contains($html, '</body>') ? str_replace('</body>', $note.'</body>', $html) : $html.$note);
             }
         });
 

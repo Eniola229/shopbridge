@@ -2,6 +2,7 @@
 @section('title', 'Overview')
 @section('heading', 'Hello, '.\Illuminate\Support\Str::of(auth('web')->user()->name)->before(' ').'. Here is what to do next.')
 @section('content')
+@include('partials.locked-channels')
 @php $canManage = auth('web')->user()->canManageProducts(); @endphp
 @if (auth('web')->user()->isBusinessOwner())
   @php $left = \App\Support\SetupSteps::remaining(auth('web')->user()->business()); @endphp

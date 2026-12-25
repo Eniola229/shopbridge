@@ -106,6 +106,10 @@ class CustomerController extends Controller
                 'Connected services' => $of('connections')->count(),
                 'Availability checks' => (int) $of('usage_counters')->where('feature', 'availability_checks')->sum('used'),
             ];
+            $b->channels = $of('channel_connections')->where('status', '!=', 'disconnected')->pluck('channel')
+                ->map(fn ($k) => \App\Services\Channels\Channels::NAMES[$k] ?? $k)->join(', ');
+            $profile = DB::table('businesses')->where('id', $b->id)->value('zernio_profile_id');
+            $b->zernio_spend = $profile ? app(\App\Services\Channels\ZernioClient::class)->spend($profile) : null;
             $b->storage = (int) $of('uploads')->sum('size') + (int) $of('product_files')->whereNull('deleted_at')->sum('size');
 
             return $b;

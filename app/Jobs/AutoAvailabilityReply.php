@@ -30,7 +30,7 @@ class AutoAvailabilityReply implements ShouldQueue
         $m = Message::withoutGlobalScope('business')->find($this->messageId);
         $to = $m?->conversation()->withoutGlobalScope('business')->first();
         $c = $to?->channelConnection()->withoutGlobalScope('business')->first();
-        if (! $c || ! $c->auto_reply || $to->mode !== 'auto' || $c->status !== 'active') {
+        if (! $c || ! $c->auto_reply || $to->mode !== 'auto' || $c->status !== 'active' || \App\Services\Channels\Channels::block($c)) {
             return;
         }
         // A business that has lapsed gets its messages but no automatic answers.

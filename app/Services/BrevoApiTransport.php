@@ -46,6 +46,13 @@ class BrevoApiTransport extends AbstractTransport
             $payload['replyTo'] = $address($email->getReplyTo()[0]);
         }
 
+        // Without these, mail apps show no one-click unsubscribe button.
+        foreach (['List-Unsubscribe', 'List-Unsubscribe-Post'] as $name) {
+            if ($header = $email->getHeaders()->get($name)) {
+                $payload['headers'][$name] = $header->getBodyAsString();
+            }
+        }
+
         $response = Http::withHeaders(['api-key' => $this->apiKey, 'accept' => 'application/json'])
             ->timeout(15)
             ->post('https://api.brevo.com/v3/smtp/email', $payload);

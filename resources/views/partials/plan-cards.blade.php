@@ -72,11 +72,6 @@
           @endif
         @endif
       </div>
-
-      @if ($mode !== 'home' && $p->items)
-        <div class="sp-inc">What's included</div>
-        <ul>@foreach ($p->items as $line)<li>{{ $line }}</li>@endforeach</ul>
-      @endif
     </article>
   @endforeach
 </div>

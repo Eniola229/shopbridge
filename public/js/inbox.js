@@ -69,8 +69,61 @@
     $('ib-messages').textContent = '';
     if (canReply) { $('ib-text').value = ''; $('ib-error').textContent = ''; showAttached(); }
     if ($('ib-found')) { $('ib-found').textContent = ''; $('ib-find').value = ''; }
+    closeTemplates();
     loadThread();
     loadList();
+  }
+
+  /* WhatsApp templates */
+  var templates = [], templateToken = null;
+  function closeTemplates() {
+    if (!$('ib-tpl')) return;
+    $('ib-tpl').hidden = true; $('ib-tpl-bar').hidden = true; templates = []; templateToken = null;
+    $('ib-tpl-open').setAttribute('aria-expanded', 'false');
+  }
+  function chosenTemplate() { return templates[$('ib-tpl-list').value]; }
+  function showTemplate() {
+    var t = chosenTemplate(), fields = $('ib-tpl-fields');
+    fields.textContent = ''; templateToken = null; $('ib-tpl-error').textContent = '';
+    $('ib-tpl-preview').hidden = !t; $('ib-tpl-send').disabled = !t || !t.supported;
+    if (!t) return;
+    $('ib-tpl-preview').textContent = t.preview || t.name;
+    if (!t.supported) { $('ib-tpl-error').textContent = 'This kind of template cannot be sent from the inbox.'; return; }
+    t.fields.forEach(function (f) {
+      var input = el('input', 'form-control form-control-sm mb-2');
+      input.dataset.key = f.key; input.placeholder = f.label; input.setAttribute('aria-label', f.label);
+      input.oninput = function () { templateToken = null; };
+      fields.append(input);
+    });
+  }
+  if (canReply) {
+    $('ib-tpl-list').onchange = showTemplate;
+    $('ib-tpl-open').onclick = function () {
+      var panel = $('ib-tpl'), id = current;
+      panel.hidden = !panel.hidden;
+      this.setAttribute('aria-expanded', String(!panel.hidden));
+      if (panel.hidden) return;
+      var list = $('ib-tpl-list');
+      list.textContent = ''; list.append(el('option', '', 'Loading templates')); templates = []; showTemplate();
+      request(d.base + '/' + id + '/templates').then(function (j) {
+        if (id !== current) return;
+        templates = j.items; list.textContent = '';
+        var first = el('option', '', templates.length ? 'Choose a template' : 'No approved templates. Create one in WhatsApp Manager.');
+        first.value = ''; list.append(first);
+        templates.forEach(function (t, i) { var o = el('option', '', t.name + ' (' + t.language + ')'); o.value = i; list.append(o); });
+      }).catch(function (e) { list.textContent = ''; $('ib-tpl-error').textContent = e.message; });
+    };
+    $('ib-tpl-send').onclick = function () {
+      var t = chosenTemplate(), id = current, button = this, values = {};
+      if (!t) return;
+      $('ib-tpl-fields').querySelectorAll('input').forEach(function (i) { values[i.dataset.key] = i.value; });
+      button.disabled = true; $('ib-tpl-error').textContent = '';
+      templateToken = templateToken || uuid(); // pressing again after a lost reply cannot send twice
+      request(d.base + '/' + id + '/template', { name: t.name, language: t.language, values: values, token: templateToken }).then(function () {
+        if (id !== current) return;
+        closeTemplates(); loadThread(); loadList();
+      }).catch(function (e) { $('ib-tpl-error').textContent = e.message; }).finally(function () { button.disabled = false; });
+    };
   }
 
   function loadThread() {
@@ -149,6 +202,8 @@
     $('ib-name').textContent = detail.name;
     $('ib-sub').textContent = [detail.channel, detail.phone, detail.assignee ? 'Assigned to ' + detail.assignee : 'Unassigned'].filter(Boolean).join(' · ');
     $('ib-typing').textContent = detail.typing.length ? detail.typing.join(', ') + ' is writing' : '';
+    $('ib-closed').textContent = detail.blocked || 'The reply window has closed. ' + (detail.channel === 'WhatsApp' && canReply ? 'Send an approved template, or wait for the customer to write.' : 'You can write again after the customer sends a message.');
+    if ($('ib-tpl-bar')) $('ib-tpl-bar').hidden = detail.channel !== 'WhatsApp' || !!detail.blocked;
     $('ib-closed').hidden = !detail.closed;
     if (canReply) {
       $('ib-send').disabled = detail.closed || uploading;

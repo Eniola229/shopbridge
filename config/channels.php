@@ -2,6 +2,14 @@
 
 // Platform keys for the messaging channels. A channel can only be connected once its keys are set.
 return [
+    // All messaging goes through Zernio. The meta, instagram and x keys below are unused and go once Zernio is tested.
+    'zernio' => [
+        'api_key' => env('ZERNIO_API_KEY'),
+        'webhook_secret' => env('ZERNIO_WEBHOOK_SECRET'),
+        'base_url' => env('ZERNIO_BASE_URL', 'https://api.zernio.com/v2'),
+        // Replies typed by a person up to 7 days later on Messenger and Instagram.
+        'human_agent' => (bool) env('ZERNIO_HUMAN_AGENT', false),
+    ],
     'meta' => [
         'app_id' => env('META_APP_ID'),
         'app_secret' => env('META_APP_SECRET'),

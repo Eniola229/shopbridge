@@ -10,8 +10,14 @@
 @endphp
 @if ($cRows->isNotEmpty())
 <div class="sp-compare" id="compare">
+  {{-- Closed by default on the billing page; always open on the public pricing page. --}}
+  @if ($mode === 'billing')
+  <details class="sp-toggle">
+    <summary><h2>Compare plans</h2><p class="sp-sub">Every feature, side by side.</p></summary>
+  @else
   <h2>Compare plans</h2>
   <p class="sp-sub">Every feature, side by side.</p>
+  @endif
   <table class="sp-table" style="--sp-cols:{{ $plans->count() }}">
     <thead>
       <tr>
@@ -59,5 +65,8 @@
       </tbody>
     @endforeach
   </table>
+  @if ($mode === 'billing')
+  </details>
+  @endif
 </div>
 @endif

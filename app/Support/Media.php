@@ -23,13 +23,13 @@ class Media
         'home.panel_4' => 'Home panel 4',
     ];
 
-    public const PAGES = ['brand' => 'Brand', 'home' => 'Home', 'features' => 'Features', 'pricing' => 'Pricing', 'help' => 'Help', 'contact' => 'Contact', 'legal' => 'Legal pages', 'auth' => 'Shared sign-in picture', 'login' => 'Log in', 'register' => 'Register', 'password' => 'Forgot and reset password', 'verify' => 'Email confirmation', 'invite' => 'Team invitation', 'two_factor' => 'Two-factor'];
+    public const PAGES = ['brand' => 'Brand', 'home' => 'Home', 'features' => 'Features', 'pricing' => 'Pricing', 'help' => 'Help', 'contact' => 'Contact', 'blog' => 'Blog', 'careers' => 'Careers', 'legal' => 'Legal pages', 'auth' => 'Shared sign-in picture', 'login' => 'Log in', 'register' => 'Register', 'password' => 'Forgot and reset password', 'verify' => 'Email confirmation', 'invite' => 'Team invitation', 'two_factor' => 'Two-factor'];
 
     /** Every slot the site uses. The first part of a slot name is its page. */
     public static function slots(): array
     {
         $slots = self::SLOTS;
-        foreach (['features' => 'Features', 'pricing' => 'Pricing', 'help' => 'Help', 'contact' => 'Contact', 'legal' => 'Legal pages'] as $page => $name) {
+        foreach (['features' => 'Features', 'pricing' => 'Pricing', 'help' => 'Help', 'contact' => 'Contact', 'blog' => 'Blog', 'careers' => 'Careers', 'legal' => 'Legal pages'] as $page => $name) {
             $slots[$page.'.hero'] = $name.' picture';
         }
         foreach ((require resource_path('content/marketing.php'))['features'] as $slug => $feature) {

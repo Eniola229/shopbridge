@@ -24,6 +24,9 @@ class FeatureSeeder extends Seeder
                 if ($value !== false && isset($plan->limits[$key])) {
                     $value = (int) $plan->limits[$key]; // a limit already edited in admin
                 }
+                if (str_starts_with($key, 'channel_')) {
+                    $value = true; // every plan starts with all platforms; the admin switches them off
+                }
                 DB::table('plan_features')->insertOrIgnore(['plan_id' => $plan->id, 'feature_key' => $key, 'enabled' => $value !== false, 'quota' => is_int($value) ? $value : null]);
             }
         }
