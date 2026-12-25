@@ -12,7 +12,7 @@
     'shipping' => ['Off it goes!', 'How will orders travel?'],
     'policies' => ['Clear rules build trust.', 'Set your promises'],
     'assistant' => ['Teach your helper your style.', 'Meet your assistant'],
-    'channels' => ['A peek at what is next.', 'Where your customers chat'],
+    'channels' => ['Let us get you chatting.', 'Where your customers chat'],
     'finish' => ['You did it!', 'Your shop is ready to grow'],
   ];
 @endphp
@@ -78,7 +78,7 @@
         <p>Connect your own {{ $step }} account, then return here.</p>
         <div class="su-tiles"><a class="su-tile" href="{{ route('app.connections.index') }}"><x-icon :name="$icons[$step]" />Open accounts</a></div>
       @elseif ($step === 'channels')
-        <p>WhatsApp, Instagram, Messenger and X are coming soon.</p>
+        @if (auth('web')->user()->isBusinessOwner())<p>Connect the places where customers message you, and reply from one inbox.</p><p><a class="btn btn-outline-primary" href="{{ route('app.channels.index') }}">Connect channels</a></p>@else<p>The business owner connects channels.</p>@endif
       @elseif ($step === 'finish')
         <p>{{ count(array_diff($keys, $done, ['finish'])) ? 'You can finish the remaining steps from your dashboard checklist.' : 'Everything is set up.' }}</p>
       @endif
@@ -140,7 +140,7 @@ if (go) go.addEventListener('click', function () {
 });
 </script>
 {{-- The shared asset pop-up. Deferred, so it runs after uploader.js and the code above. --}}
-<script src="{{ asset('js/asset-picker.js') }}?v=2" data-url="{{ route('app.assets') }}" defer></script>
+<script src="{{ asset('js/asset-picker.js') }}" data-url="{{ route('app.assets') }}" defer></script>
 <script src="{{ asset('js/pz-delight.js') }}" defer></script>
 </body>
 </html>

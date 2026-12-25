@@ -9,6 +9,8 @@ use App\Http\Controllers\SiteController;
 use App\Http\Controllers\TeamInvitationController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/webhooks/meta', [\App\Http\Controllers\MetaWebhookController::class, 'verify']);
+Route::post('/webhooks/meta', [\App\Http\Controllers\MetaWebhookController::class, 'receive'])->name('webhooks.meta');
 Route::post('/webhooks/bachs/platform', \App\Http\Controllers\BachsWebhookController::class)->name('webhooks.bachs');
 Route::post('/webhooks/{provider}/{connection}', [\App\Http\Controllers\PayController::class, 'webhook'])->whereIn('provider', ['paystack', 'stripe', 'flutterwave', 'bachs'])->whereUuid('connection')->name('webhooks.merchant');
 Route::get('/pay/{token}', [\App\Http\Controllers\PayController::class, 'show'])->middleware('throttle:30,1')->name('pay.show');
@@ -183,11 +185,7 @@ Route::middleware(['auth:web', 'not.suspended'])->group(function () {
 
         Route::get('/products-export', [App\ProductController::class, 'export'])->name('products.export');
         Route::post('/products-import', [App\ProductController::class, 'import'])->name('products.import')->middleware(\App\Http\Middleware\RequireFeature::class.':import_export');
-        Route::get('/business', [App\BusinessController::class, 'index'])->name('business.index');
-        Route::get('/business/create', [App\BusinessController::class, 'create'])->name('business.create');
-        Route::post('/business', [App\BusinessController::class, 'store'])->middleware('throttle:10,1')->name('business.store');
-        Route::get('/business/edit', [App\BusinessController::class, 'edit'])->name('business.edit');
-        Route::post('/business/{business}/open', [App\BusinessController::class, 'open'])->whereUuid('business')->name('business.open');
+        Route::get('/business', [App\BusinessController::class, 'edit'])->name('business.edit');
         Route::put('/business', [App\BusinessController::class, 'update'])->name('business.update');
         Route::resource('products', App\ProductController::class)->except('show');
         Route::get('/customers-export', [App\CustomerController::class, 'export'])->name('customers.export');
@@ -245,6 +243,27 @@ Route::middleware(['auth:web', 'not.suspended'])->group(function () {
         Route::post('/products/{product}/files/presign', [App\ProductFileController::class, 'presign'])->middleware('throttle:60,1')->name('files.presign');
         Route::post('/products/{product}/files/complete', [App\ProductFileController::class, 'complete'])->middleware('throttle:60,1')->name('files.complete');
         Route::delete('/products/{product}/files/{file}', [App\ProductFileController::class, 'destroy'])->name('files.destroy');
+        Route::get('/channels', [App\ChannelController::class, 'index'])->name('channels.index');
+        Route::post('/channels/whatsapp', [App\ChannelController::class, 'whatsapp'])->middleware([\App\Http\Middleware\RequireFeature::class.':channels', 'throttle:10,1'])->name('channels.whatsapp');
+        Route::post('/channels/messenger/page', [App\ChannelController::class, 'page'])->middleware([\App\Http\Middleware\RequireFeature::class.':channels', 'throttle:10,1'])->name('channels.page');
+        Route::post('/channels/{channel}/start', [App\ChannelController::class, 'start'])->whereIn('channel', ['instagram', 'messenger', 'x'])->middleware([\App\Http\Middleware\RequireFeature::class.':channels', 'throttle:10,1'])->name('channels.start');
+        Route::get('/channels/{channel}/callback', [App\ChannelController::class, 'callback'])->whereIn('channel', ['instagram', 'messenger', 'x'])->middleware('throttle:10,1')->name('channels.callback');
+        Route::post('/channels/{connection}/settings', [App\ChannelController::class, 'settings'])->whereUuid('connection')->name('channels.settings');
+        Route::delete('/channels/{connection}', [App\ChannelController::class, 'destroy'])->whereUuid('connection')->name('channels.destroy');
+
+        Route::get('/inbox', [App\InboxController::class, 'index'])->name('inbox.index');
+        Route::get('/inbox/conversations', [App\InboxController::class, 'conversations'])->middleware('throttle:240,1,inbox-list')->name('inbox.conversations');
+        Route::get('/inbox/customers', [App\InboxController::class, 'customers'])->middleware('throttle:60,1,inbox-customers')->name('inbox.customers');
+        Route::post('/inbox/realtime-auth', [App\InboxController::class, 'realtimeAuth'])->middleware('throttle:60,1,inbox-auth')->name('inbox.realtime');
+        Route::get('/inbox/media/{message}', [App\InboxController::class, 'media'])->whereUuid('message')->name('inbox.media');
+        Route::post('/inbox/messages/{message}/retry', [App\InboxController::class, 'retry'])->whereUuid('message')->middleware([\App\Http\Middleware\RequireFeature::class.':channels', 'throttle:20,1,inbox-retry'])->name('inbox.retry');
+        Route::get('/inbox/{conversation}/messages', [App\InboxController::class, 'messages'])->whereUuid('conversation')->middleware('throttle:240,1,inbox-thread')->name('inbox.messages');
+        Route::post('/inbox/{conversation}/messages', [App\InboxController::class, 'send'])->whereUuid('conversation')->middleware([\App\Http\Middleware\RequireFeature::class.':channels', 'throttle:60,1,inbox-send'])->name('inbox.send');
+        Route::post('/inbox/{conversation}/read', [App\InboxController::class, 'read'])->whereUuid('conversation')->name('inbox.read');
+        Route::post('/inbox/{conversation}/assign', [App\InboxController::class, 'assign'])->whereUuid('conversation')->name('inbox.assign');
+        Route::post('/inbox/{conversation}/mode', [App\InboxController::class, 'mode'])->whereUuid('conversation')->name('inbox.mode');
+        Route::post('/inbox/{conversation}/customer', [App\InboxController::class, 'customer'])->whereUuid('conversation')->name('inbox.customer');
+        Route::post('/inbox/{conversation}/typing', [App\InboxController::class, 'typing'])->whereUuid('conversation')->middleware('throttle:60,1,inbox-typing')->name('inbox.typing');
         Route::get('/assets', App\AssetController::class)->middleware('throttle:120,1')->name('assets');
         Route::post('/uploads/presign', [App\UploadController::class, 'presign'])->middleware('throttle:60,1')->name('uploads.presign');
         Route::post('/uploads/complete', [App\UploadController::class, 'complete'])->middleware('throttle:60,1')->name('uploads.complete');
@@ -268,5 +287,3 @@ Route::post('/impersonate-stop', function () {
 
     return redirect()->route('admin.customers.index');
 })->name('impersonate.stop');
-
-require __DIR__.'/support.php';

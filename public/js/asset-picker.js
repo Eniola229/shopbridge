@@ -3,12 +3,6 @@
   var listUrl = document.currentScript.dataset.url, upload = window.sbUpload, chosen = {};
   if (!upload || !window.HTMLDialogElement) return;
 
-  // The pop-up brings its own styles, so it looks the same on dashboard pages and on setup.
-  var css = document.createElement('link');
-  css.rel = 'stylesheet';
-  css.href = document.currentScript.src.replace(/js\/asset-picker\.js.*$/, 'css/asset-picker.css');
-  document.head.append(css);
-
   // An existing asset needs no upload: answer with its stored key.
   window.sbUpload = function (file) {
     return chosen[file.name] ? Promise.resolve(chosen[file.name]) : upload.apply(this, arguments);
@@ -25,12 +19,10 @@
 
   function open(input) {
     var purpose = input.dataset.library || (input.closest('[data-purpose]') || input).dataset.purpose || ({ files: 'product', logo: 'product' })[input.id];
-    var library = purpose === 'product' || purpose === 'bookable';
-    var dialog = el('dialog', 'ap'), head = el('div', 'ap-head'), tabs = el('div', 'ap-tabs'), body = el('div', 'ap-body'), foot = el('div', 'ap-foot'), picked = {}, request = 0;
-    var close = el('button', 'ap-close', 'Close'), use = el('button', 'ap-btn', 'Use selected');
-    var title = el('h2', '', library ? 'Your files' : 'Upload a file');
-    title.id = 'ap-title'; dialog.setAttribute('aria-labelledby', title.id);
-    head.append(title, close); foot.append(use);
+    var library = purpose === 'product' || purpose === 'bookable' || purpose === 'chat';
+    var dialog = el('dialog', 'card p-3'), tabs = el('div', 'd-flex gap-2 flex-wrap mb-2'), body = el('div'), picked = {}, request = 0;
+    dialog.style.cssText = 'width:min(720px,94vw);max-height:85vh;overflow:auto';
+    var close = el('button', 'btn btn-sm btn-link ms-auto', 'Close'), use = el('button', 'btn btn-primary mt-2', 'Use selected');
     close.onclick = function () { dialog.close(); };
     dialog.onclose = function () { dialog.remove(); };
     use.onclick = function () {
@@ -43,25 +35,16 @@
     };
 
     function show(tab, button) {
-      tabs.querySelectorAll('[data-tab]').forEach(function (b) { b.setAttribute('aria-pressed', b === button); });
+      tabs.querySelectorAll('[data-tab]').forEach(function (b) { b.className = 'btn btn-sm ' + (b === button ? 'btn-primary' : 'btn-outline-primary'); });
       body.textContent = ''; picked = {}; request++;
-      foot.hidden = tab === 'upload';
+      use.hidden = tab === 'upload';
       if (tab === 'upload') {
-        var drop = el('label', 'ap-drop'), fresh = el('input', 'ap-hidden');
-        fresh.type = 'file'; fresh.accept = input.accept; fresh.multiple = input.multiple;
-        var send = function (list) {
-          var files = Array.from(list);
-          if (files.length) { give(input, input.multiple ? files : [files[0]]); dialog.close(); }
-        };
-        fresh.onchange = function () { send(fresh.files); };
-        drop.ondragover = function (e) { e.preventDefault(); drop.classList.add('over'); };
-        drop.ondragleave = function () { drop.classList.remove('over'); };
-        drop.ondrop = function (e) { e.preventDefault(); send(e.dataTransfer.files); };
-        drop.append(el('strong', '', input.multiple ? 'Drop your files here' : 'Drop your file here'), el('span', 'ap-btn', 'Browse your device'), fresh);
-        body.append(drop);
+        var fresh = el('input', 'form-control'); fresh.type = 'file'; fresh.accept = input.accept; fresh.multiple = input.multiple; fresh.dataset.picker = 'own';
+        fresh.onchange = function () { if (fresh.files.length) { give(input, Array.from(fresh.files)); dialog.close(); } };
+        body.append(fresh);
         return;
       }
-      var search = el('input', 'ap-search'), grid = el('div', 'ap-grid'), more = el('button', 'ap-more', 'Load more'), page = 1, timer;
+      var search = el('input', 'form-control mb-2'), grid = el('div', 'row g-2'), more = el('button', 'btn btn-sm btn-outline-secondary mt-2', 'Load more'), page = 1, timer;
       search.placeholder = 'Search by name'; search.setAttribute('aria-label', 'Search');
       body.append(search, grid, more);
       function load(reset) {
@@ -73,16 +56,16 @@
             if (mine !== request) return;
             if (reset) { grid.textContent = ''; picked = {}; }
             more.hidden = !d.more;
-            if (reset && !d.items.length) grid.append(el('p', 'ap-empty', 'No ' + tab + ' here yet.'));
+            if (reset && !d.items.length) grid.append(el('p', 'col-12', 'No ' + tab + ' here yet.'));
             d.items.forEach(function (a) {
-              var pick = el('button', 'ap-item');
-              if (tab === 'images') { var img = el('img'); img.src = a.url; img.alt = a.name; img.loading = 'lazy'; pick.append(img); }
-              pick.append(el('span', '', a.name));
+              var cell = el('div', 'col-4 col-md-3'), pick = el('button', 'btn btn-outline-secondary w-100 p-1');
+              if (tab === 'images') { var img = el('img', 'w-100'); img.src = a.url; img.alt = a.name; img.loading = 'lazy'; img.style.cssText = 'height:90px;object-fit:cover'; pick.append(img); }
+              pick.append(el('div', 'small text-truncate', a.name));
               pick.onclick = function () {
                 if (!input.multiple) { picked = {}; grid.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); }); }
                 if (picked[a.key]) { delete picked[a.key]; pick.classList.remove('active'); } else { picked[a.key] = a; pick.classList.add('active'); }
               };
-              grid.append(pick);
+              cell.append(pick); grid.append(cell);
             });
           })
           .catch(function () { if (mine === request) grid.textContent = 'Your files could not be loaded.'; });
@@ -96,7 +79,8 @@
       var b = el('button', '', t[1]); b.dataset.tab = t[0]; b.onclick = function () { show(t[0], b); }; tabs.append(b);
       if (!i) setTimeout(function () { show(t[0], b); });
     });
-    dialog.append(head, tabs, body, foot);
+    tabs.append(close);
+    dialog.append(tabs, body, use);
     document.body.append(dialog);
     dialog.showModal();
   }
@@ -104,7 +88,7 @@
   document.querySelectorAll('input[type=file]').forEach(function (input) {
     // Forms that post a file to the server (CSV import) are not asset uploads.
     if (input.form && input.form.enctype === 'multipart/form-data') return;
-    var button = el('button', 'ap-open', input.multiple ? 'Choose files' : 'Choose file');
+    var button = el('button', 'btn btn-outline-primary d-block mb-2', input.multiple ? 'Choose files' : 'Choose file');
     button.onclick = function () { open(input); };
     input.classList.add('d-none');
     input.before(button);

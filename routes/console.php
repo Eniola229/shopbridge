@@ -8,3 +8,5 @@ Schedule::command('shopbridge:exchange-rates')->daily();
 Schedule::command('shopbridge:billing-reminders')->daily();
 Schedule::command('shopbridge:tracking')->everyThirtyMinutes()->withoutOverlapping();
 Schedule::command('shopbridge:reconcile-subscriptions')->hourly()->withoutOverlapping();
+Schedule::command('shopbridge:poll-x')->everyMinute()->withoutOverlapping();
+Schedule::command('shopbridge:channel-tokens')->daily();

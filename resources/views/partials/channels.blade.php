@@ -6,6 +6,9 @@
     ['Facebook Messenger', 'Help customers from your Facebook Page and take their orders', ['A Facebook Page for your business', 'Admin access to that Page'], '<path d="M12 2C6.4 2 2 6.1 2 11.7c0 2.9 1.2 5.4 3.1 7.1V22l3-1.6c1.2.3 2.5.5 3.9.5 5.6 0 10-4.1 10-9.7S17.6 2 12 2zm1 12.8-2.5-2.7-4.9 2.7L11 9l2.6 2.7L18.4 9z"/>'],
     ['X', 'Respond to customer messages and point them to your products', ['An X account for your business', 'Permission for Shopbridge to read and reply to messages'], '<path d="M17.5 3h3.3l-7.2 8.2L22 21h-6.6l-5.2-6.3L4.4 21H1.1l7.7-8.8L1 3h6.8l4.7 5.8zm-1.2 16h1.8L7 4.9H5.1z"/>'],
   ];
+  // A channel loses "Coming soon" only after a real message has gone both ways on this installation.
+  $live = \App\Services\Channels\Channels::live();
+  $keys = ['WhatsApp' => 'whatsapp', 'Instagram' => 'instagram', 'Facebook Messenger' => 'messenger', 'X' => 'x'];
 @endphp
 @if (! empty($iconsOnly))
 <ul class="pz-channel-row">
@@ -20,7 +23,7 @@
       <svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true">{!! $icon !!}</svg>
       <h3>{{ $name }}</h3><p>{{ $text }}</p>
       @if (! empty($guide))<p><strong>What to get ready</strong></p><ol>@foreach ($needs as $need)<li>{{ $need }}</li>@endforeach</ol>@endif
-      <span class="pz-chip">Coming soon</span>
+      @unless (in_array($keys[$name], $live, true))<span class="pz-chip">Coming soon</span>@endunless
     </article>
     @endforeach
   </div>

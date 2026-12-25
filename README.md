@@ -5,11 +5,8 @@ This file is cumulative: each stage adds its own section.
 
 | Stage | State |
 |---|---|
-| 1 to 4 | Done, according to the build specification |
-| 5 Messaging | Built separately, not covered by this file yet |
-| 6 to 8 | Not covered by this file yet |
-| 9 Support and analytics | **Partly done:** support chat and forms written, not yet run in Laravel. WebSockets and analytics not built |
-| 10 and 11 | Not covered by this file yet |
+| 1 Foundation | Code written. **Not yet run or signed off** (see STAGE1_CHECKLIST.md) |
+| 2 to 10 | Not started |
 
 ---
 
@@ -345,81 +342,71 @@ Run `php artisan migrate --force` (or the delivery SQL file).
 
 ---
 
-## Businesses (multiple shops) update
+## Stage 5: messaging channels and unified inbox
 
 ### What was built
-- Menu > Business lists every shop you belong to, with search, Switch and Edit, like the Products page.
-- Adding and editing use steps: Basics, Logo, Location, Tax, Policies, Review.
-- One upload pop-up design for the dashboard and setup pages.
+- **Channels** (`/app/channels`, owner only): connect WhatsApp, Instagram, Facebook Messenger and X, with a setup guide on each card, plan limits, disconnect, and a switch for automatic availability answers (off by default).
+- **Inbox** (`/app/inbox`): live conversations with history, older messages on scroll, unread counts, sent/delivered/read/failed with Retry, pictures, video, PDF, emoji picker, assignment, take over and hand back, "teammate is writing", customer linking with their orders, and bookings made from the chat with the receipt sent back on the same channel.
+- "Coming soon" stays on a channel until a real message has been received **and** a reply accepted on this installation. Then the marketing pages and setup drop it by themselves (allow 5 minutes).
 
 ### How it works
-- The plan's "stores" number limits how many shops one owner can have. Extra shops use the main shop's plan.
-- All shops on a plan **share** its limits: products, bookable items, team seats (each person counts once),
-  monthly availability checks and storage. The largest file size applies per file.
-- Admin feature overrides are read from the shop that pays.
-- After a downgrade, existing shops stay but no more can be added. There is no delete-business button.
-
-### Files and database
-`app/Services/Stores.php`, `app/Services/PlanLimits.php`, `app/Http/Controllers/App/BusinessController.php`,
-`resources/views/app/businesses`, `public/js/asset-picker.js`, `public/css/asset-picker.css`.
-New column `businesses.covered_by`.
+Meta posts to `/webhooks/meta`. The signature is checked, the raw event stored once, and a queued job saves the messages. Replies are queued and sent by the driver for that channel (`app/Services/Channels/`). X has no webhook here: the scheduler collects new direct messages every `X_POLL_MINUTES`. Browsers refresh through a Pusher-compatible WebSocket when configured and by short polling otherwise.
 
 ### Install
-Copy `shopbridge-all.zip` over the project, delete `resources/views/app/business.blade.php`, then
-`php artisan migrate --force` (or `database/sql/2026_12_25_business_cover.sql`, not both),
-`php artisan db:seed --class=FeatureSeeder --force`, `php artisan optimize:clear`, restart the worker.
+1. Back up the database. Copy the files in this update over your project.
+2. `php artisan migrate --force` (or `database/sql/2026_12_25_stage_five.sql`, not both).
+3. `php artisan db:seed --class=FeatureSeeder --force`
+4. Add the variables below, then `php artisan optimize:clear` on the web app and the worker, and restart the worker.
+5. The scheduler and queue worker must both be running.
+6. The private R2 bucket (`R2_PRIVATE_BUCKET`) is required for chat files. Allow `PUT` from your site in its CORS rules.
+
+### Environment variables
+| Variable | For |
+| --- | --- |
+| `META_APP_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN` | WhatsApp, Messenger, and the webhook (you invent the verify token) |
+| `META_GRAPH_VERSION` | optional, default `v26.0` |
+| `META_WHATSAPP_CONFIG_ID` | optional, turns on Embedded Signup |
+| `META_MESSENGER_CONFIG_ID` | optional, Facebook Login for Business configuration |
+| `META_HUMAN_AGENT` | `true` only after Meta approves Human Agent |
+| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | Instagram (shown in the app's Instagram product) |
+| `X_CLIENT_ID`, `X_CLIENT_SECRET`, `X_POLL_MINUTES` | X (default 2 minutes) |
+| `REALTIME_APP_ID`, `REALTIME_KEY`, `REALTIME_SECRET`, `REALTIME_CLUSTER` | optional, Pusher |
+| `REALTIME_API_HOST`, `REALTIME_WS_HOST` | optional, a self-hosted Reverb server (HTTPS on port 443) |
+
+### Meta setup (WhatsApp, Messenger, Instagram)
+1. At developers.facebook.com create a developer account and a Business app. Add WhatsApp, Messenger and Instagram.
+2. Start **business verification** now. It takes time and live customers depend on it.
+3. Webhooks: callback `https://YOUR-DOMAIN/webhooks/meta`, verify token = `META_VERIFY_TOKEN`. Subscribe `messages` (WhatsApp and Instagram) and `messages`, `message_deliveries`, `message_reads`, `message_echoes` (Page).
+4. Valid OAuth redirect URIs: `https://YOUR-DOMAIN/app/channels/messenger/callback` (Facebook Login) and `https://YOUR-DOMAIN/app/channels/instagram/callback` (Instagram).
+5. App settings need your privacy policy URL and data deletion instructions.
+6. App review: `whatsapp_business_messaging`, `whatsapp_business_management`, `pages_show_list`, `pages_messaging`, `pages_manage_metadata`, `instagram_business_basic`, `instagram_business_manage_messages`. Until approved, only accounts with a role on the app, or WhatsApp test recipients, work.
+7. WhatsApp testing: use the test number in WhatsApp > API Setup and the "Enter the details by hand" form.
+8. Embedded Signup additionally needs Meta's Tech Provider onboarding and a Facebook Login for Business configuration.
+
+### X setup
+1. At developer.x.com create a project and app, enable OAuth 2.0 (confidential client), redirect URI `https://YOUR-DOMAIN/app/channels/x/callback`.
+2. Scopes: `dm.read dm.write tweet.read users.read media.write offline.access`.
+3. **Confirm the current price before turning it on.** When built, X charged per message read and sent.
+4. **Important:** from 1 January 2027 X moves eligible one-to-one chats to end-to-end encrypted X Chat. Those do not reach the endpoints used here. See https://docs.x.com/xchat/migrate-from-legacy-dms/faq
 
 ### Testing
-Only PHP and JavaScript syntax was checked. Try: add a second shop, switch, and add products up to the
-shared limit.
+- `php tests/smoke/channels_smoke.php` (event reading and signatures, no framework needed).
+- `php artisan test tests/Feature/ChannelsTest.php`
+- Live check per channel: connect, send a message from a second account, reply, and send a picture each way.
 
----
+### Database changes
+New tables `channel_connections`, `conversations`, `messages`; new column `bookings.conversation_id`.
 
-## Stage 9: Support chat
+### Fixed along the way
+The hourly upload clean-up did not count bookable item pictures as used, so it deleted them after 7 days. It does now. **Pictures already deleted must be uploaded again.**
 
-### What was built
-- Support pop-up (floating icon button) on the dashboard, choose-a-plan and payment confirmation pages: Home,
-  Messages and Help tabs, quick topics (`config/support.php`), pictures and videos (25 MB), emoji, star rating.
-- Admin > Support: a table of all chats with search and status filter. Each chat opens on its own page with the
-  user, status, agents, rating, join, transfer, forms, internal notes, close and reopen.
-- Forms: an agent names a form and adds up to 15 fields (short, long, number, date, yes/no). The user fills it
-  in, confirms and sends it once.
-
-### How it works
-- New chats are Open. When an agent joins or replies it becomes In progress and the chat shows that they joined.
-- The user is emailed when a chat is created and on each agent reply. `SUPPORT_NOTIFY_EMAIL` is emailed for
-  every new chat.
-- New messages are fetched every 3 seconds (no page reload). This is not WebSocket.
-- Attachments go to the private R2 bucket and open through short-lived links. Form answers are encrypted with
-  `APP_KEY`. Never ask users for passwords, card numbers or PINs.
-
-### Files and database
-`app/Http/Controllers/SupportController.php`, `app/Models/SupportTicket.php` and `SupportMessage.php`,
-`app/Mail/SupportMail.php`, `config/support.php`, `routes/support.php`, `resources/views/support`,
-`resources/views/mail/support.blade.php`, `public/js/support.js`, `support-chat.js`, `support-desk.js`, `public/css/support.css`.
-Replaces `resources/views/app/billing/choose.blade.php` and `return.blade.php`.
-New tables: `support_tickets`, `support_messages`.
-
-### Install
-1. Copy the files from `shopbridge-all.zip` over the project. It includes the businesses update.
-2. The support route, menu entry, permission and widget are already added in `routes/web.php`,
-   `config/menus.php`, `config/permissions.php` and `resources/views/layouts/dashboard.blade.php`.
-3. Set `SUPPORT_NOTIFY_EMAIL=team@yourdomain.com` in `.env`.
-4. `php artisan migrate --force`, `php artisan db:seed --force`, `php artisan optimize:clear`, restart the worker.
-5. Admin > Roles: tick "Answer support chats" for the Support role.
-
-### API setup
-No new services. Uses Brevo for email and `R2_PRIVATE_BUCKET` (with the CORS rule above) for attachments.
-
-### Testing
-PHP and JavaScript syntax checked; the form steps were run in a simulated browser with fake server replies.
-Not run in Laravel, and no real email or upload was tested. Try with one user and one admin: start a chat,
-reply, send a picture, send a form, fill it, close and rate.
-
-### Known limitations
-No WebSockets, analytics or reports, public-website chat, setup-page chat, typing or agent-online indicators,
-canned replies, or loading beyond the latest 200 messages. Attachments do not count against plan storage.
+### Limitations
+- No WhatsApp message templates: after 24 hours you must wait for the customer to write.
+- X: pictures only when sending, no delivery or read receipts, no group chats, no encrypted X Chat, delay up to the polling interval.
+- Customer typing is not shown; only teammates'.
+- Replying from the WhatsApp, Instagram or Messenger app does not switch a chat to "team replying". Use Take over.
+- Instagram, Messenger and X cannot receive every file type; the inbox says which.
+- Automatic availability answers cover photos and links only, not typed questions.
 
 ### Next steps
-Run the checks above, connect real-time delivery to the same service as the Stage 5 inbox, point help search
-at the Stage 8 help centre, then build the analytics and reports.
+Meta business verification and app review; decide on X Chat; WhatsApp templates.

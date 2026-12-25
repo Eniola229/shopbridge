@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Models\BookableItem;
 use App\Models\Business;
+use App\Models\Message;
 use App\Models\Product;
 use App\Models\ProductFile;
 use App\Models\Upload;
@@ -29,7 +31,7 @@ class CleanUploads extends Command
 
         Upload::whereNull('verified_at')->where('created_at', '<', now()->subDay())->chunkById(100, function ($uploads) use ($r2, &$removed) {
             foreach ($uploads as $upload) {
-                $removed += $this->remove($r2, $upload);
+                $removed += $this->remove($upload->purpose === 'chat' ? $r2->private() : $r2, $upload);
             }
         });
 
@@ -38,9 +40,12 @@ class CleanUploads extends Command
                 $used = $upload->purpose === 'avatar'
                     ? User::withTrashed()->where('avatar_key', $upload->r2_key)->exists()
                     : Product::withoutGlobalScopes()->where('business_id', $upload->business_id)->whereJsonContains('images', $upload->r2_key)->exists()
-                        || Business::whereKey($upload->business_id)->where('logo_key', $upload->r2_key)->exists();
+                        || BookableItem::withoutGlobalScopes()->where('business_id', $upload->business_id)->whereJsonContains('images', $upload->r2_key)->exists()
+                        || Business::whereKey($upload->business_id)->where('logo_key', $upload->r2_key)->exists()
+                        || Message::withoutGlobalScopes()->where('media_key', $upload->r2_key)->exists();
                 if (! $used) {
-                    $removed += $this->remove($r2, $upload);
+                    // Chat files live in the private bucket.
+                    $removed += $this->remove($upload->purpose === 'chat' ? $r2->private() : $r2, $upload);
                 }
             }
         });

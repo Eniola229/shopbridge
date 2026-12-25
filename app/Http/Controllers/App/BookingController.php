@@ -5,8 +5,10 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Models\BookableItem;
 use App\Models\Booking;
+use App\Models\Conversation;
 use App\Services\AuditLogger;
 use App\Services\BookingService;
+use App\Services\Channels\Receipts;
 use App\Support\Csv;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -33,7 +35,7 @@ class BookingController extends Controller
         return view('app.bookings.calendar', ['month' => $month, 'byDay' => $byDay]);
     }
 
-    public function store(Request $request, BookingService $bookings)
+    public function store(Request $request, BookingService $bookings, Receipts $receipts)
     {
         abort_if($request->user()->businessRole() === 'viewer', 403);
         // Only what is needed to hold the place. No free-text field, so health details are never collected.
@@ -42,20 +44,34 @@ class BookingController extends Controller
             'customer_email' => ['nullable', 'email', 'max:190'], 'customer_phone' => ['nullable', 'string', 'max:40'],
             'date' => ['required', 'date_format:Y-m-d'], 'time' => ['required', 'date_format:H:i'],
             'quantity' => ['required', 'integer', 'min:1'], 'units' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'conversation_id' => ['nullable', 'uuid'],
         ]);
+        // A booking made from a chat is remembered so its receipt goes back the same way.
+        $conversation = empty($data['conversation_id']) ? null : Conversation::findOrFail($data['conversation_id']);
         $booking = $bookings->create(BookableItem::findOrFail($data['bookable_item_id']), $data);
         AuditLogger::log('booking.created', null, [], ['reference' => $booking->reference]);
 
-        return redirect()->route('app.bookings.index')->with('status', 'Booking '.$booking->reference.' saved.');
+        $saved = 'Booking '.$booking->reference.' saved.';
+        if ($conversation) {
+            $booking->update(['conversation_id' => $conversation->id]);
+            $problem = $receipts->booking($booking, $request->user()->id);
+
+            return redirect()->route('app.inbox.index', ['c' => $conversation->id])
+                ->with($problem ? 'error' : 'status', $problem ? $saved.' The receipt was not sent: '.$problem : $saved.' The receipt is on its way.');
+        }
+
+        return redirect()->route('app.bookings.index')->with('status', $saved);
     }
 
-    public function status(Request $request, Booking $booking, BookingService $bookings)
+    public function status(Request $request, Booking $booking, BookingService $bookings, Receipts $receipts)
     {
         abort_if($request->user()->businessRole() === 'viewer', 403);
         $bookings->move($booking, $request->validate(['status' => ['required', 'string']])['status']);
         AuditLogger::log('booking.status', null, [], ['reference' => $booking->reference, 'status' => $booking->status]);
 
-        return back()->with('status', 'Booking updated.');
+        $problem = $booking->conversation_id ? $receipts->booking($booking, $request->user()->id) : null;
+
+        return back()->with($problem ? 'error' : 'status', $problem ? 'Booking updated. The customer was not told: '.$problem : 'Booking updated.');
     }
 
     public function export(Request $request)

@@ -8,13 +8,11 @@ use Illuminate\Support\Facades\DB;
 class Features
 {
     /** Features whose checks are in the code today. The rest are stored ready for later stages. */
-    public const ENFORCED = ['stores', 'team_members', 'products', 'digital_products', 'bundles', 'related_products', 'discount_codes', 'import_export', 'bookings', 'bookable_items', 'storage_gb', 'max_file_mb', 'availability_checks', 'merchant_payments', 'shipping'];
+    public const ENFORCED = ['team_members', 'products', 'digital_products', 'bundles', 'related_products', 'discount_codes', 'import_export', 'bookings', 'bookable_items', 'storage_gb', 'max_file_mb', 'availability_checks', 'merchant_payments', 'shipping', 'channels'];
 
     /** @return array{enabled: bool, limit: ?int, message: ?string} */
     public function for(string $key, ?string $businessId): array
     {
-        // Extra shops use the plan and overrides of the shop that pays.
-        $businessId = $businessId ? PlanLimits::root($businessId) : null;
         $off = fn (?string $message = null) => ['enabled' => false, 'limit' => 0, 'message' => $message];
         $feature = DB::table('features')->where('key', $key)->first();
         // A global pause or retirement beats every plan and override.

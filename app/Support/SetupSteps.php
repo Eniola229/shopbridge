@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Business;
+use App\Models\ChannelConnection;
 use App\Models\Connection;
 use App\Models\Product;
 use App\Services\Payments\PaymentService;
@@ -41,6 +42,10 @@ class SetupSteps
             if (Connection::whereIn('provider', array_keys($names))->exists()) {
                 $done[] = $step;
             }
+        }
+
+        if (ChannelConnection::where('status', 'active')->exists()) {
+            $done[] = 'channels';
         }
 
         return array_values(array_unique($done));

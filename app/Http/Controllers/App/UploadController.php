@@ -23,8 +23,13 @@ class UploadController extends Controller
         $size = (int) $request->validated('size');
         $purpose = $request->validated('purpose');
         $user = $request->user();
-        $folder = $purpose === 'avatar' ? 'users/'.$user->id.'/avatar' : 'businesses/'.$user->business()->id.'/'.['product' => 'products', 'bookable' => 'bookings', 'availability' => 'checks'][$purpose];
-        $key = $folder.'/'.Str::uuid7().'.'.config('shopbridge.uploads.types')[$type];
+        $folder = $purpose === 'avatar' ? 'users/'.$user->id.'/avatar' : 'businesses/'.$user->business()->id.'/'.['product' => 'products', 'bookable' => 'bookings', 'availability' => 'checks', 'chat' => 'chat'][$purpose];
+        $key = $folder.'/'.Str::uuid7().'.'.(config('shopbridge.uploads.types') + \App\Services\Channels\ChatMedia::TYPES)[$type];
+        if ($purpose === 'chat') {
+            // Chat files are private.
+            abort_unless(config('r2.private_bucket'), 503, 'File storage is not set up yet.');
+            $r2 = $r2->private();
+        }
 
         if ($purpose !== 'avatar') {
             app(\App\Services\PlanLimits::class)->ensureStorage($user->business()->id, $size);
@@ -54,7 +59,10 @@ class UploadController extends Controller
     {
         $user = $request->user();
         $upload = Upload::where('user_id', $user->id)->whereNull('verified_at')->findOrFail($request->validated('id'));
-        abort_if($upload->purpose !== 'avatar' && ! $user->canManageProducts(), 403);
+        abort_if($upload->purpose === 'chat' ? $user->businessRole() === 'viewer' : $upload->purpose !== 'avatar' && ! $user->canManageProducts(), 403);
+        if ($upload->purpose === 'chat') {
+            $r2 = $r2->private();
+        }
 
         if ($upload->multipart_id) {
             $r2->completeMultipart($upload->r2_key, $upload->multipart_id);
@@ -70,7 +78,7 @@ class UploadController extends Controller
                 $r2->delete($upload->r2_key);
             }
             $upload->delete();
-            abort(422, 'That file is not a valid picture. Choose a JPG, PNG or WebP.');
+            abort(422, $upload->purpose === 'chat' ? 'That file does not match its type. Choose a JPG, PNG, WebP, MP4 or PDF.' : 'That file is not a valid picture. Choose a JPG, PNG or WebP.');
         }
 
         $upload->update(['verified_at' => now(), 'size' => $head['size']]);
@@ -84,6 +92,6 @@ class UploadController extends Controller
             }
         }
 
-        return response()->json(['key' => $upload->r2_key, 'url' => rtrim((string) config('r2.public_url'), '/').'/'.$upload->r2_key]);
+        return response()->json(['key' => $upload->r2_key, 'url' => $upload->purpose === 'chat' ? null : rtrim((string) config('r2.public_url'), '/').'/'.$upload->r2_key]);
     }
 }
