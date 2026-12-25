@@ -69,6 +69,7 @@ class GoogleController extends Controller
                     'display_currency' => VisitorCountry::currency($country),
                     'terms_accepted_at' => now(),
                 ]);
+                $user->forceFill(['plan_required' => true])->save();
                 LegalAcceptance::record($user, $request->ip());
                 AuditLogger::log('user.registered', $user, [], ['method' => 'google']);
                 WelcomeMail::sendTo($user);

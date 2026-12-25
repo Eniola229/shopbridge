@@ -15,18 +15,22 @@ class MediaController extends Controller
 {
     private const TYPES = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp', 'video/mp4' => 'mp4'];
 
-    public function index()
+    public function index(Request $request)
     {
         $this->authorize('media.manage');
+        $page = (string) $request->query('page');
+        $slots = collect(Media::slots())
+            ->filter(fn ($label, $slot) => $page === '' || str_starts_with($slot, $page.'.'))
+            ->filter(fn ($label, $slot) => ! $request->boolean('empty') || ! Media::has($slot))->all();
 
-        return view('admin.media.index', ['slots' => Media::SLOTS]);
+        return view('admin.media.index', ['slots' => $slots, 'pages' => Media::PAGES]);
     }
 
     public function presign(Request $request, R2Storage $r2)
     {
         $this->authorize('media.manage');
         $data = $request->validate([
-            'slot' => ['required', Rule::in(array_keys(Media::SLOTS))],
+            'slot' => ['required', Rule::in(array_keys(Media::slots()))],
             'type' => ['required', Rule::in(array_keys(self::TYPES))],
             'size' => ['required', 'integer', 'min:1', 'max:'.(config('shopbridge.uploads.max_mb') * 1048576)],
         ]);
@@ -59,7 +63,7 @@ class MediaController extends Controller
     public function destroy(Request $request, R2Storage $r2)
     {
         $this->authorize('media.manage');
-        $data = $request->validate(['slot' => ['required', Rule::in(array_keys(Media::SLOTS))]]);
+        $data = $request->validate(['slot' => ['required', Rule::in(array_keys(Media::slots()))]]);
         $this->save($data['slot'], null, $r2);
 
         return back()->with('status', 'Removed.');

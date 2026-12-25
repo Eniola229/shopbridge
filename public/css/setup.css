@@ -1,0 +1,55 @@
+/* Guided business setup: big, friendly and animated. Loads after marketing.css, pz-delight.css and choose.css. */
+.su{min-height:100vh;background:var(--pz-bg)}
+.su .ch-hero{padding-bottom:110px;overflow:hidden;background:radial-gradient(520px 380px at 4% 20%,rgba(255,107,91,.5),transparent 70%),radial-gradient(560px 420px at 98% 10%,rgba(20,184,196,.45),transparent 70%),radial-gradient(600px 380px at 75% 100%,rgba(224,64,160,.45),transparent 70%),#2A2485}
+.su .ch-bar,.su .ch-intro,.su-path{position:relative;z-index:1}
+.su-float{position:absolute;width:var(--s);height:var(--s);display:grid;place-items:center;border-radius:30%;background:var(--c);border:3px solid #fff;color:#0F172A;animation:su-float 5s ease-in-out infinite}
+.su-float svg{width:52%;height:52%}
+.su-path{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;list-style:none;margin:30px auto 0;padding:0 16px}
+.su-path a{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
+.su-path a:hover{transform:translateY(-5px) scale(1.08)}
+.su-path svg{width:23px;height:23px}
+.su-path .done{background:#37C978;color:#052e16}
+.su-path [aria-current]{background:#FF6B5B;color:#1b0b08;animation:su-pulse 2s infinite}
+.su-main{position:relative;z-index:2;max-width:860px;margin:-76px auto 0;padding:0 18px 70px}
+.su-card{background:var(--pz-card);border:1px solid var(--pz-line);border-radius:32px;padding:38px 44px;box-shadow:0 24px 70px rgba(15,23,42,.18);animation:su-in .6s cubic-bezier(.2,1.2,.4,1) both;margin-bottom:22px}
+.su-card h2{font-size:clamp(1.8rem,4vw,2.4rem)}
+.su-bar{height:12px;border-radius:99px;background:var(--pz-soft);overflow:hidden;margin-bottom:26px}
+.su-bar i{display:block;height:100%;width:var(--to);border-radius:99px;background:linear-gradient(90deg,#FF6B5B,#FFD23F);animation:su-fill .9s .2s ease-out both}
+.su-card form>*{animation:su-rise .5s both}
+.su-card form>:nth-child(2){animation-delay:.08s}.su-card form>:nth-child(3){animation-delay:.14s}.su-card form>:nth-child(4){animation-delay:.2s}.su-card form>:nth-child(5){animation-delay:.26s}.su-card form>:nth-child(n+6){animation-delay:.32s}
+.su-field{margin-bottom:20px}
+.su label{display:block;font-weight:700;margin-bottom:6px}
+.su input:not([type=hidden]),.su textarea{width:100%;font:1.1rem var(--pz-font-body);color:var(--pz-fg);background:var(--pz-bg);border:2px solid var(--pz-line);border-radius:16px;padding:14px 18px;transition:border-color .2s,box-shadow .2s}
+.su input:focus,.su textarea:focus{outline:0;border-color:#FF6B5B;box-shadow:0 0 0 5px rgba(255,107,91,.22)}
+.su-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:0 0 24px}
+.su-tile{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:24px 16px;border-radius:22px;background:var(--pz-soft);color:var(--pz-fg);font-weight:700;text-decoration:none;transition:transform .22s cubic-bezier(.3,1.6,.5,1)}
+a.su-tile:hover{transform:translateY(-6px) rotate(-1deg)}
+.su-tile svg{width:38px;height:38px;color:#FF6B5B}
+.su-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.su-actions .su-go{margin-left:auto}
+.su-skip{background:none;border:0;color:var(--pz-muted);font:600 1rem var(--pz-font-body);text-decoration:underline;cursor:pointer;padding:10px}
+.su-ask{display:flex;gap:10px;align-items:center}
+.su-confetti{position:fixed;top:-20px;width:11px;height:18px;border-radius:3px;z-index:20;pointer-events:none;animation:su-drop 3.2s var(--d) ease-in both}
+@keyframes su-in{from{opacity:0;transform:translateY(40px) scale(.96)}}
+@keyframes su-rise{from{opacity:0;transform:translateY(16px)}}
+@keyframes su-fill{from{width:var(--from)}}
+@keyframes su-float{50%{transform:translateY(-16px) rotate(8deg)}}
+@keyframes su-pulse{0%{box-shadow:0 0 0 0 rgba(255,107,91,.7)}70%{box-shadow:0 0 0 16px rgba(255,107,91,0)}100%{box-shadow:0 0 0 0 rgba(255,107,91,0)}}
+@keyframes su-drop{to{transform:translate(40px,105vh) rotate(720deg)}}
+@media (max-width:1000px){.su-float{display:none}}
+@media (max-width:640px){.su-card{padding:26px 20px}.su-path{gap:8px}.su-path a{width:40px;height:40px}.su-actions .su-go{margin-left:0;width:100%}}
+@media (prefers-reduced-motion:reduce){.su-confetti{display:none}}
+
+/* The shared asset pop-up (asset-picker.js). It uses dashboard class names, which this page does not load. */
+.su .d-none{display:none!important}
+.su dialog{width:min(720px,94vw)!important;border:1px solid var(--pz-line);border-radius:28px;padding:24px;background:var(--pz-card);color:var(--pz-fg);box-shadow:0 30px 90px rgba(5,8,40,.45)}
+.su dialog[open]{animation:su-in .35s cubic-bezier(.2,1.2,.4,1)}
+.su dialog::backdrop{background:rgba(10,15,44,.65);backdrop-filter:blur(4px)}
+.su .btn{font:700 .98rem var(--pz-font-body);border:2px solid var(--pz-line);border-radius:999px;padding:9px 18px;background:transparent;color:var(--pz-fg);cursor:pointer}
+.su .btn:hover,.su .btn.active{border-color:#FF6B5B}
+.su .btn-primary,.su .btn.active{background:#FF6B5B;border-color:#FF6B5B;color:#1b0b08}
+.su .d-block{display:block}.su .d-flex{display:flex}.su .flex-wrap{flex-wrap:wrap}.su .gap-2{gap:8px}
+.su .mb-2{margin-bottom:10px}.su .mt-2{margin-top:10px}.su .ms-auto{margin-left:auto}
+.su .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.su .col-12{grid-column:1/-1}
+.su .row .btn{border-radius:16px;padding:6px}.su .w-100{width:100%}.su .small{font-size:.85rem}
+.su .text-truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -26,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(\App\Contracts\AiProvider::class, \App\Services\Ai\AiRouter::class);
         config(['mail.mailers.brevo_api' => ['transport' => 'brevo_api']]);
     }
 
@@ -35,6 +36,10 @@ class AppServiceProvider extends ServiceProvider
         // On your own computer, pages follow the address in the browser, so CSS and JS load on any host or port.
         if ($this->app->runningInConsole() || ! $this->app->environment('local')) {
             $root = rtrim((string) config('app.url'), '/');
+            // APP_URL typed without http:// or https:// would otherwise produce broken links.
+            if (! parse_url($root, PHP_URL_SCHEME)) {
+                $root = config('shopbridge.scheme').'://'.$root;
+            }
             URL::forceRootUrl($root);
             URL::forceScheme(parse_url($root, PHP_URL_SCHEME) ?: config('shopbridge.scheme'));
         }

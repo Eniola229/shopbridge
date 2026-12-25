@@ -18,6 +18,42 @@ class Product extends Model
         return ['images' => 'array', 'variants' => 'array', 'price_minor' => 'integer', 'compare_at_minor' => 'integer', 'stock' => 'integer', 'low_stock' => 'integer'];
     }
 
+    public function bundleItems()
+    {
+        return $this->hasMany(BundleItem::class, 'bundle_id');
+    }
+
+    public function related()
+    {
+        return $this->belongsToMany(self::class, 'product_relations', 'product_id', 'related_id');
+    }
+
+    /** A bundle can be sold as often as its scarcest part allows. Null means nothing limits it. */
+    public function availableStock(): ?int
+    {
+        if ($this->type !== 'bundle') {
+            return $this->stock;
+        }
+        $need = [];
+        foreach ($this->bundleItems as $part) {
+            $product = $part->product;
+            $variant = $product && $part->variant_key ? \App\Services\InventoryService::variant($product, $part->variant_key) : null;
+            if (! $product || $product->status !== 'active' || ($part->variant_key && ! $variant) || (! $part->variant_key && $product->variants)) {
+                return 0;
+            }
+            // Options without their own number share the product's stock.
+            $own = ($variant['stock'] ?? null) !== null;
+            $stock = $own ? $variant['stock'] : $product->stock;
+            if ($stock === null) {
+                continue;
+            }
+            $pool = $product->id.($own ? '|'.$part->variant_key : '');
+            $need[$pool] = [(int) $stock, ($need[$pool][1] ?? 0) + $part->quantity];
+        }
+
+        return $need ? min(array_map(fn ($n) => intdiv($n[0], $n[1]), $need)) : null;
+    }
+
     /** Low on the product itself, or on any option that keeps its own number. */
     public function isLow(): bool
     {

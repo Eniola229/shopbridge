@@ -23,13 +23,17 @@
           @php $key = \App\Services\InventoryService::key($v); $left = $v['stock'] ?? $p->stock; @endphp
           <option value="{{ $p->id }}|{{ $key }}" @selected($chosen === $p->id.'|'.$key)>{{ $p->name }}, {{ $v['name'] }}: {{ number_format(($v['price_minor'] ?? $p->price_minor) / 100, 2) }}{{ $left === null ? '' : ' ('.$left.' left)' }}</option>
         @empty
-          <option value="{{ $p->id }}" @selected($chosen === $p->id)>{{ $p->name }}: {{ number_format($p->price_minor / 100, 2) }}{{ $p->stock === null ? '' : ' ('.$p->stock.' left)' }}</option>
+          <option value="{{ $p->id }}" @selected($chosen === $p->id)>{{ $p->name }}: {{ number_format($p->price_minor / 100, 2) }}{{ ($n = $p->availableStock()) === null ? '' : ' ('.$n.' left)' }}</option>
         @endforelse
       @endforeach
     </select></div>
     <div class="col-4"><input class="form-control" type="number" min="1" name="items[{{ $i }}][quantity]" value="{{ old("items.$i.quantity", $line?->quantity) }}" placeholder="Qty" aria-label="Quantity"></div>
   </div>
   @endfor
+  @if ($zones)
+  @php $chosen = old('delivery_zone', $order ? ($order->delivery_zone ?? 'none') : ''); @endphp
+  <label class="form-label mt-2" for="delivery_zone">Delivery</label><select class="form-select" id="delivery_zone" name="delivery_zone"><option value="">Choose by the customer's country</option><option value="none" @selected($chosen === 'none')>No delivery fee</option>@foreach ($zones as $z)<option value="{{ $z['name'] }}" @selected($chosen === $z['name'])>{{ $z['name'] }} ({{ number_format($z['fee_minor'] / 100, 2) }})</option>@endforeach</select>
+  @endif
   <label class="form-label mt-2" for="discount_code">Discount code (optional)</label><input class="form-control mb-3" id="discount_code" name="discount_code" maxlength="40" value="{{ old('discount_code', $order?->discount_code) }}">
   <textarea class="form-control mb-2" name="note" placeholder="Internal note" aria-label="Internal note">{{ old('note', $order?->note) }}</textarea>
   @unless ($order)<label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="notify" value="1" checked><span class="form-check-label">Email the customer about this order</span></label>@endunless

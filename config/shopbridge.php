@@ -24,5 +24,7 @@ return [
     ],
     // Digital products. Files go to the private bucket and are only reachable through a buyer's link.
     'digital' => ['max_mb' => 100, 'max_downloads' => 5, 'expiry_days' => 7, 'types' => ['application/pdf' => 'pdf', 'application/zip' => 'zip', 'application/epub+zip' => 'epub', 'audio/mpeg' => 'mp3', 'video/mp4' => 'mp4', 'image/jpeg' => 'jpg', 'image/png' => 'png']],
+    // Plan limits until subscriptions arrive in Stage 4. Read only through App\Services\PlanLimits.
+    'limits' => ['bookable_items' => (int) env('LIMIT_BOOKABLE_ITEMS', 100), 'availability_checks' => (int) env('LIMIT_AVAILABILITY_CHECKS', 300)],
     'uploads' => ['max_mb' => 25, 'multipart_over_mb' => 8, 'part_mb' => 5, 'types' => ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp']],
 ];

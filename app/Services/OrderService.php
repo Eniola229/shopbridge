@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use App\Mail\OrderStatusMail;
+use App\Models\Business;
+use App\Models\BundleItem;
+use App\Support\DeliveryZones;
 use App\Models\Customer;
 use App\Models\Discount;
 use App\Models\Order;
@@ -20,12 +23,12 @@ class OrderService
     }
 
     /** @param array<int, array{product_id: string, quantity: int, variant?: ?string}> $lines */
-    public function create(Customer $customer, array $lines, ?string $note = null, ?string $code = null): Order
+    public function create(Customer $customer, array $lines, ?string $note = null, ?string $code = null, ?string $zone = null): Order
     {
-        return DB::transaction(function () use ($customer, $lines, $note, $code) {
+        return DB::transaction(function () use ($customer, $lines, $note, $code, $zone) {
             $business = auth('web')->user()->business();
             $order = Order::create(['customer_id' => $customer->id, 'reference' => 'SB-'.Str::upper(Str::random(10)), 'status' => 'pending_payment', 'currency' => $business->currency, 'total_minor' => 0, 'note' => $note]);
-            $this->fill($order, $customer, $lines, $code);
+            $this->fill($order, $customer, $lines, $code, $zone);
             $this->record($order, null, 'pending_payment');
 
             return $order;
@@ -33,9 +36,9 @@ class OrderService
     }
 
     /** Only an order that has not been paid can have its items changed. */
-    public function update(Order $order, array $lines, ?string $note, ?string $code): void
+    public function update(Order $order, array $lines, ?string $note, ?string $code, ?string $zone = null): void
     {
-        DB::transaction(function () use ($order, $lines, $note, $code) {
+        DB::transaction(function () use ($order, $lines, $note, $code, $zone) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'pending_payment') {
                 throw ValidationException::withMessages(['items' => 'Only orders waiting for payment can be edited.']);
@@ -43,7 +46,7 @@ class OrderService
             $this->release($locked, 'order_edited');
             $locked->items()->delete();
             $locked->update(['note' => $note]);
-            $this->fill($locked, $locked->customer, $lines, $code);
+            $this->fill($locked, $locked->customer, $lines, $code, $zone);
             $this->record($locked, 'pending_payment', 'pending_payment');
         });
         $order->refresh();
@@ -81,22 +84,33 @@ class OrderService
     {
         $customer = $order->customer;
         if ($customer?->email) {
-            $business = auth('web')->user()->business();
+            $business = \App\Models\Business::findOrFail($order->business_id);
             Mail::to($customer->email)->queue(new OrderStatusMail($business->name, $order->reference, str_replace('_', ' ', $order->status), $order->currency.' '.number_format($order->total_minor / 100, 2)));
         }
     }
 
-    private function fill(Order $order, Customer $customer, array $lines, ?string $code): void
+    private function fill(Order $order, Customer $customer, array $lines, ?string $code, ?string $zone): void
     {
         $subtotal = 0;
+        // Lock every product involved, parts of bundles included, in one fixed order to avoid deadlocks.
+        $ids = collect($lines)->pluck('product_id');
+        $ids = $ids->merge(BundleItem::whereIn('bundle_id', $ids)->pluck('product_id'))->unique();
+        $locked = Product::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
         foreach (collect($lines)->sortBy('product_id') as $line) {
-            $product = Product::whereKey($line['product_id'])->lockForUpdate()->first();
+            $product = $locked->get($line['product_id']);
             $qty = (int) $line['quantity'];
             if (! $product || $product->status !== 'active' || $qty < 1) {
                 throw ValidationException::withMessages(['items' => 'One of those products is not on sale.']);
             }
             if ($product->currency !== $order->currency) {
                 throw ValidationException::withMessages(['items' => $product->name.' is priced in '.$product->currency.', not '.$order->currency.'.']);
+            }
+            if ($product->type === 'bundle') {
+                $components = $this->takeBundle($product, $qty, $order, $locked);
+                $order->items()->create(['product_id' => $product->id, 'name' => $product->name, 'type' => 'bundle', 'price_minor' => $product->price_minor, 'quantity' => $qty, 'components' => $components, 'stock_taken' => in_array(true, array_column($components, 'taken'), true)]);
+                $subtotal += $product->price_minor * $qty;
+                continue;
             }
             $key = ($line['variant'] ?? '') ?: null;
             $variant = InventoryService::variant($product, $key);
@@ -119,21 +133,62 @@ class OrderService
             $off = $discount->amountOff($subtotal);
             $discount->increment('used');
         }
-        $percent = auth('web')->user()->business()->taxPercent($customer->country);
-        $tax = (int) round(($subtotal - $off) * $percent / 100);
-        $order->update(['discount_code' => $discount?->code, 'discount_minor' => $off, 'tax_percent' => $percent, 'tax_minor' => $tax, 'total_minor' => $subtotal - $off + $tax]);
+        $business = Business::findOrFail($order->business_id);
+        // Only things that must be delivered carry a delivery fee.
+        $physical = $order->items()->get()->contains(fn ($i) => $i->components ? collect($i->components)->contains('type', '!=', 'digital') : $i->type !== 'digital');
+        $delivery = $physical ? DeliveryZones::pick($business->zones(), $customer->country, $zone) : null;
+        $free = $delivery && ($discount?->type === 'shipping' || ($delivery['free_over_minor'] !== null && $subtotal - $off >= $delivery['free_over_minor']));
+        $shipping = $delivery && ! $free ? $delivery['fee_minor'] : 0;
+
+        $percent = $business->taxPercent($customer->country);
+        $taxable = $subtotal - $off + ($business->tax_shipping ? $shipping : 0);
+        // Inclusive prices already contain the tax, so it is only shown; otherwise it is added.
+        $inclusive = (bool) $business->tax_inclusive;
+        $tax = (int) round($inclusive ? $taxable * $percent / (100 + $percent) : $taxable * $percent / 100);
+        $order->update(['discount_code' => $discount?->code, 'discount_minor' => $off, 'shipping_minor' => $shipping, 'delivery_zone' => $delivery['name'] ?? null, 'tax_percent' => $percent, 'tax_minor' => $tax, 'tax_inclusive' => $inclusive, 'total_minor' => $subtotal - $off + $shipping + ($inclusive ? 0 : $tax)]);
+    }
+
+    /** Takes each part from stock and remembers exactly what was taken, so a later edit to the bundle cannot skew a refund. */
+    private function takeBundle(Product $bundle, int $qty, Order $order, $locked): array
+    {
+        $parts = $bundle->bundleItems()->orderBy('product_id')->get();
+        $fail = fn () => throw ValidationException::withMessages(['items' => $bundle->name.' cannot be sold: something in it is no longer on sale.']);
+        if ($parts->isEmpty()) {
+            $fail();
+        }
+
+        return $parts->map(function ($part) use ($qty, $order, $locked, $fail) {
+            $product = $locked->get($part->product_id);
+            if (! $product || $product->status !== 'active' || ($product->variants && ! InventoryService::variant($product, $part->variant_key))) {
+                $fail();
+            }
+            $total = $part->quantity * $qty;
+
+            return ['product_id' => $product->id, 'name' => $product->name, 'variant_key' => $part->variant_key, 'type' => $product->type, 'quantity' => $total,
+                'taken' => $this->inventory->change($product, $part->variant_key, -$total, 'order', $order->reference, $order->id)];
+        })->all();
     }
 
     /** Puts stock and the discount use back. */
     private function release(Order $order, string $reason): void
     {
-        foreach ($order->items()->where('stock_taken', true)->get()->sortBy('product_id') as $item) {
-            // A product deleted since the sale still gets its stock back.
-            $product = Product::withTrashed()->whereKey($item->product_id)->lockForUpdate()->first();
-            if ($product && (! $item->variant_key || InventoryService::variant($product, $item->variant_key))) {
-                $this->inventory->change($product, $item->variant_key, $item->quantity, $reason, $order->reference, $order->id);
+        $back = [];
+        foreach ($order->items()->where('stock_taken', true)->get() as $item) {
+            $parts = $item->components ?? [['product_id' => $item->product_id, 'variant_key' => $item->variant_key, 'quantity' => $item->quantity, 'taken' => true]];
+            foreach ($parts as $part) {
+                if ($part['taken']) {
+                    $back[] = $part;
+                }
             }
             $item->update(['stock_taken' => false]);
+        }
+        // A product deleted since the sale still gets its stock back.
+        $locked = Product::withTrashed()->whereIn('id', array_column($back, 'product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        foreach ($back as $part) {
+            $product = $locked->get($part['product_id']);
+            if ($product && (! $part['variant_key'] || InventoryService::variant($product, $part['variant_key']))) {
+                $this->inventory->change($product, $part['variant_key'], $part['quantity'], $reason, $order->reference, $order->id);
+            }
         }
         if ($order->discount_code) {
             Discount::where('code', $order->discount_code)->where('used', '>', 0)->decrement('used');

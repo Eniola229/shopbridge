@@ -23,10 +23,11 @@
 <link rel="icon" href="{{ \App\Support\Brand::favicon() ?: 'data:image/svg+xml,'.rawurlencode('<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230F172A%22/><circle cx=%2216%22 cy=%2216%22 r=%278%22 fill=%22%23FF6B5B%22/></svg>') }}">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <link rel="stylesheet" href="{{ asset('css/tokens.css') }}?v=2">
-<link rel="stylesheet" href="{{ asset('css/marketing.css') }}">
+<link rel="stylesheet" href="{{ asset('css/marketing.css') }}?v=3">
 <link rel="stylesheet" href="{{ asset('css/pz-delight.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/shopbridge.css') }}">
 <script>try{var t=localStorage.getItem('pz_theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t)}}catch(e){}</script>
 @foreach ($ld as $block)<script type="application/ld+json">{!! json_encode(array_filter($block, fn ($v) => $v !== null && $v !== []), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>@endforeach
+@stack('head')
 </head>
 <body>
 <a class="pz-skip" href="#main">Skip to content</a>
@@ -40,5 +41,6 @@
 @include('partials.pip-helper')
 <script src="{{ asset('js/marketing.js') }}" defer></script>
 <script src="{{ asset('js/pz-delight.js') }}" defer></script>
+@stack('scripts')
 </body>
 </html>

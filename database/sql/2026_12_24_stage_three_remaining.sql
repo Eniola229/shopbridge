@@ -1,0 +1,25 @@
+-- Stage 3 update. Run once, after the earlier files. Use this OR "php artisan migrate", not both.
+create table `bundle_items` (`id` char(36) not null, `bundle_id` char(36) not null, `product_id` char(36) not null, `variant_key` varchar(120) null, `quantity` int unsigned not null, primary key (`id`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci'  ;
+alter table `bundle_items` add constraint `bundle_items_bundle_id_foreign` foreign key (`bundle_id`) references `products` (`id`) on delete cascade  ;
+alter table `bundle_items` add index `bundle_items_bundle_id_index`(`bundle_id`)  ;
+alter table `bundle_items` add index `bundle_items_product_id_index`(`product_id`)  ;
+create table `product_relations` (`product_id` char(36) not null, `related_id` char(36) not null, primary key (`product_id`, `related_id`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci'  ;
+alter table `product_relations` add constraint `product_relations_product_id_foreign` foreign key (`product_id`) references `products` (`id`) on delete cascade  ;
+alter table `product_relations` add constraint `product_relations_related_id_foreign` foreign key (`related_id`) references `products` (`id`) on delete cascade  ;
+alter table `product_relations` add index `product_relations_related_id_index`(`related_id`)  ;
+alter table `order_items` add `components` text null  ;
+create table `bookable_items` (`id` char(36) not null, `business_id` char(36) not null, `name` varchar(190) not null, `type` varchar(20) not null, `category` varchar(80) null, `description` text null, `images` text null, `location` varchar(255) null, `price_minor` bigint unsigned not null default '0', `deposit_minor` bigint unsigned not null default '0', `currency` varchar(3) not null, `capacity` int unsigned not null, `duration_minutes` int unsigned not null, `timezone` varchar(64) not null, `rules` text null, `cancellation_policy` text null, `status` varchar(10) not null default 'draft', `created_at` timestamp null, `updated_at` timestamp null, `deleted_at` timestamp null, primary key (`id`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci'  ;
+alter table `bookable_items` add constraint `bookable_items_business_id_foreign` foreign key (`business_id`) references `businesses` (`id`) on delete cascade  ;
+alter table `bookable_items` add index `bookable_items_business_id_index`(`business_id`)  ;
+create table `availability_rules` (`id` char(36) not null, `bookable_item_id` char(36) not null, `weekday` tinyint unsigned null, `on_date` date null, `starts` varchar(5) not null, `ends` varchar(5) not null, primary key (`id`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci'  ;
+alter table `availability_rules` add constraint `availability_rules_bookable_item_id_foreign` foreign key (`bookable_item_id`) references `bookable_items` (`id`) on delete cascade  ;
+alter table `availability_rules` add index `availability_rules_bookable_item_id_index`(`bookable_item_id`)  ;
+create table `bookings` (`id` char(36) not null, `business_id` char(36) not null, `bookable_item_id` char(36) not null, `reference` varchar(20) not null, `customer_name` varchar(190) not null, `customer_email` varchar(190) null, `customer_phone` varchar(40) null, `starts_at` datetime not null, `ends_at` datetime not null, `quantity` int unsigned not null, `status` varchar(12) not null default 'pending', `payment_status` varchar(14) not null, `amount_minor` bigint unsigned not null, `deposit_minor` bigint unsigned not null, `currency` varchar(3) not null, `created_at` timestamp null, `updated_at` timestamp null, primary key (`id`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci'  ;
+alter table `bookings` add index `bookings_bookable_item_id_starts_at_index`(`bookable_item_id`, `starts_at`)  ;
+alter table `bookings` add constraint `bookings_business_id_foreign` foreign key (`business_id`) references `businesses` (`id`) on delete cascade  ;
+alter table `bookings` add constraint `bookings_bookable_item_id_foreign` foreign key (`bookable_item_id`) references `bookable_items` (`id`)  ;
+alter table `bookings` add index `bookings_business_id_index`(`business_id`)  ;
+alter table `bookings` add index `bookings_bookable_item_id_index`(`bookable_item_id`)  ;
+alter table `bookings` add unique `bookings_reference_unique`(`reference`)  ;
+create table `usage_counters` (`business_id` char(36) not null, `feature` varchar(40) not null, `period` varchar(7) not null, `used` int unsigned not null default '0', primary key (`business_id`, `feature`, `period`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci'  ;
+INSERT INTO migrations (migration, batch) SELECT '2026_12_24_000001_stage_three_remaining', COALESCE(MAX(batch),0)+1 FROM migrations;

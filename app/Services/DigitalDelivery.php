@@ -13,11 +13,32 @@ use Illuminate\Support\Str;
 /** Gives the buyer a private link for every file of every digital product in a paid order. */
 class DigitalDelivery
 {
+    public const PAID = ['paid', 'processing', 'ready_for_shipment', 'shipped', 'delivered'];
+
+    /** Only hashes are stored, so sending one link again means giving it a new token. Its use count stays. */
+    public function resend(Download $download): bool
+    {
+        $order = Order::find($download->order_id);
+        $file = ProductFile::whereKey($download->product_file_id)->whereNotNull('verified_at')->first();
+        $email = $order?->customer?->email;
+        if (! $email || ! $file || ! $download->usable()) {
+            return false;
+        }
+        $token = Str::random(48);
+        $download->update(['token_hash' => hash('sha256', $token)]);
+        $days = max(1, (int) ceil(now()->diffInDays($download->expires_at ?? now()->addDay())));
+        Mail::to($email)->queue(new DownloadMail(Business::find($order->business_id)->name, $order->reference, [['name' => $file->name, 'url' => route('downloads.show', $token)]], $days, $download->max_downloads - $download->count));
+
+        return true;
+    }
+
     /** Issuing again replaces the old links, because only their hashes are kept. */
     public function deliver(Order $order): int
     {
         $email = $order->customer?->email;
-        $items = $order->items()->where('type', 'digital')->pluck('product_id');
+        $items = $order->items()->get()->flatMap(fn ($i) => $i->components
+            ? collect($i->components)->where('type', 'digital')->pluck('product_id')
+            : ($i->type === 'digital' ? [$i->product_id] : []))->unique();
         if (! $email || $items->isEmpty()) {
             return 0;
         }

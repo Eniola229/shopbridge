@@ -12,6 +12,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php', commands: __DIR__.'/../routes/console.php', health: '/up')
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
+        // Added by email tools after signing; they must not break a signed link.
+        \Illuminate\Routing\Middleware\ValidateSignature::except(['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']);
         $middleware->alias(['admin.access' => AdminAccess::class, 'not.suspended' => EnsureNotSuspended::class]);
         $middleware->append(SecurityHeaders::class);
         $middleware->append(UseAdminSessionCookie::class);
@@ -21,4 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn ($request) => route($request->routeIs('admin.*') ? 'admin.dashboard' : 'app.dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->render(function (\Illuminate\Routing\Exceptions\InvalidSignatureException $e, $request) {
+            if ($request->routeIs('verification.verify')) {
+                return redirect()->route('verification.notice')->with('error', 'That confirmation link has expired or is no longer valid. Send yourself a new one below.');
+            }
+        });
     })->create();

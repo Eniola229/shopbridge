@@ -18,6 +18,11 @@ class Business extends Model
         return json_decode((string) $this->tax_rates, true) ?: [];
     }
 
+    public function zones(): array
+    {
+        return json_decode((string) $this->delivery_zones, true) ?: [];
+    }
+
     public function taxPercent(?string $country): float
     {
         $rates = $this->taxRates();

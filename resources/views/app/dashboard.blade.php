@@ -3,6 +3,14 @@
 @section('heading', 'Hello, '.\Illuminate\Support\Str::of(auth('web')->user()->name)->before(' ').'. Here is what to do next.')
 @section('content')
 @php $canManage = auth('web')->user()->canManageProducts(); @endphp
+@if (auth('web')->user()->isBusinessOwner())
+  @php $left = \App\Support\SetupSteps::remaining(auth('web')->user()->business()); @endphp
+  @if (array_diff($left, ['welcome']))
+    <div class="card mb-3"><div class="card-body"><h2 class="h6">Finish setting up</h2>
+      @foreach (array_diff($left, ['welcome']) as $k)<a class="btn btn-sm btn-outline-primary me-2 mb-2" href="{{ route('app.setup', $k) }}">{{ \App\Support\SetupSteps::STEPS[$k][0] }}</a>@endforeach
+    </div></div>
+  @endif
+@endif
 @if ($canManage)
 @php
   $steps = [

@@ -9,6 +9,11 @@ use App\Http\Controllers\SiteController;
 use App\Http\Controllers\TeamInvitationController;
 use Illuminate\Support\Facades\Route;
 
+Route::post('/webhooks/bachs/platform', \App\Http\Controllers\BachsWebhookController::class)->name('webhooks.bachs');
+Route::post('/webhooks/{provider}/{connection}', [\App\Http\Controllers\PayController::class, 'webhook'])->whereIn('provider', ['paystack', 'stripe', 'flutterwave', 'bachs'])->whereUuid('connection')->name('webhooks.merchant');
+Route::get('/pay/{token}', [\App\Http\Controllers\PayController::class, 'show'])->middleware('throttle:30,1')->name('pay.show');
+Route::post('/pay/{token}', [\App\Http\Controllers\PayController::class, 'start'])->middleware('throttle:10,1')->name('pay.start');
+Route::get('/pay/{token}/return/{reference}', [\App\Http\Controllers\PayController::class, 'return'])->middleware('throttle:30,1')->name('pay.return');
 Route::post('/webhooks/mail/brevo', BrevoWebhookController::class)->name('webhooks.brevo');
 
 // Admin panel: its own guard. /admin by default, or its own host when ADMIN_HOST is set.
@@ -70,6 +75,32 @@ $admin->group(function () {
         Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('settings.update');
         Route::post('/settings/r2-test', [Admin\SettingsController::class, 'testR2'])->name('settings.r2');
         Route::post('/settings/mail-test', [Admin\SettingsController::class, 'testMail'])->name('settings.mail');
+        Route::get('/subscriptions', [Admin\SubscriptionController::class, 'index'])->name('subscriptions.index');
+        Route::get('/subscriptions/{subscription}', [Admin\SubscriptionController::class, 'show'])->name('subscriptions.show');
+        Route::get('/plans', [Admin\PlanController::class, 'index'])->name('plans.index');
+        Route::get('/plans/create', [Admin\PlanController::class, 'form'])->name('plans.create');
+        Route::post('/plans', [Admin\PlanController::class, 'save'])->name('plans.store');
+        Route::get('/plans/{plan}/edit', [Admin\PlanController::class, 'form'])->name('plans.edit');
+        Route::put('/plans/{plan}', [Admin\PlanController::class, 'save'])->name('plans.update');
+        Route::delete('/plans/{plan}', [Admin\PlanController::class, 'destroy'])->name('plans.destroy');
+        Route::post('/users/{customer}/plan', [Admin\CustomerController::class, 'plan'])->name('customers.plan');
+        Route::get('/coupons', [Admin\CouponController::class, 'index'])->name('coupons.index');
+        Route::post('/coupons', [Admin\CouponController::class, 'store'])->name('coupons.store');
+        Route::post('/coupons/{coupon}/toggle', [Admin\CouponController::class, 'toggle'])->name('coupons.toggle');
+        Route::get('/features', [Admin\FeatureController::class, 'index'])->name('features.index');
+        Route::put('/features/plans/{plan}', [Admin\FeatureController::class, 'update'])->name('features.update');
+        Route::post('/features/{feature}/status', [Admin\FeatureController::class, 'status'])->name('features.status');
+        Route::post('/users/{customer}/features', [Admin\FeatureController::class, 'override'])->name('customers.features');
+        Route::get('/ai', [Admin\AiController::class, 'index'])->name('ai.index');
+        Route::post('/ai/models', [Admin\AiController::class, 'store'])->name('ai.models.store');
+        Route::put('/ai/models/{model}', [Admin\AiController::class, 'update'])->name('ai.models.update');
+        Route::post('/ai/models/{model}/{action}', [Admin\AiController::class, 'action'])->whereIn('action', ['test', 'default', 'delete'])->middleware('throttle:20,1')->name('ai.models.action');
+        Route::put('/ai/tasks', [Admin\AiController::class, 'tasks'])->name('ai.tasks');
+        Route::get('/ai/skills', [Admin\AiSkillController::class, 'index'])->name('ai.skills.index');
+        Route::post('/ai/skills', [Admin\AiSkillController::class, 'store'])->name('ai.skills.store');
+        Route::get('/ai/skills/{skill}', [Admin\AiSkillController::class, 'edit'])->name('ai.skills.edit');
+        Route::put('/ai/skills/{skill}', [Admin\AiSkillController::class, 'update'])->name('ai.skills.update');
+        Route::post('/ai/skills/{skill}/{action}', [Admin\AiSkillController::class, 'action'])->whereIn('action', ['publish', 'toggle', 'duplicate', 'delete', 'test'])->middleware('throttle:20,1')->name('ai.skills.action');
         Route::get('/media', [Admin\MediaController::class, 'index'])->name('media.index');
         Route::post('/media/presign', [Admin\MediaController::class, 'presign'])->name('media.presign');
         Route::post('/media/complete', [Admin\MediaController::class, 'complete'])->name('media.complete');
@@ -115,10 +146,19 @@ Route::middleware('guest:web')->group(function () {
 Route::middleware(['auth:web', 'not.suspended'])->group(function () {
     Route::post('/logout', [Auth\LoginController::class, 'destroy'])->name('logout');
     Route::get('/verify-email', [Auth\VerifyEmailController::class, 'notice'])->name('verification.notice');
-    Route::get('/verify-email/{id}/{hash}', [Auth\VerifyEmailController::class, 'verify'])->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
+    Route::get('/verify-email/{id}/{hash}', [Auth\VerifyEmailController::class, 'verify'])->middleware(['signed:relative', 'throttle:6,1'])->name('verification.verify');
     Route::post('/verify-email/resend', [Auth\VerifyEmailController::class, 'resend'])->middleware('throttle:6,1')->name('verification.send');
 
-    Route::prefix('app')->name('app.')->middleware('verified')->group(function () {
+    Route::prefix('app')->name('app.')->middleware(['verified', \App\Http\Middleware\RequirePlan::class])->group(function () {
+        Route::get('/setup/{step?}', [App\SetupController::class, 'show'])->name('setup');
+        Route::post('/setup/{step}', [App\SetupController::class, 'save'])->name('setup.save');
+        Route::post('/setup/{step}/assist', [App\SetupController::class, 'assist'])->middleware('throttle:10,1')->name('setup.assist');
+        Route::get('/billing', [App\BillingController::class, 'plans'])->name('billing.plans');
+        Route::post('/billing/checkout', [App\BillingController::class, 'checkout'])->middleware('throttle:6,1')->name('billing.checkout');
+        Route::post('/billing/change', [App\BillingController::class, 'change'])->middleware('throttle:6,1')->name('billing.change');
+        Route::get('/billing/invoices/{invoice}', [App\BillingController::class, 'invoice'])->name('billing.invoice');
+        Route::get('/billing/return', [App\BillingController::class, 'return'])->name('billing.return');
+        Route::post('/billing/portal', [App\BillingController::class, 'portal'])->middleware('throttle:6,1')->name('billing.portal');
         Route::get('/', App\DashboardController::class)->name('dashboard');
         Route::get('/profile', [App\ProfileController::class, 'show'])->name('profile');
         Route::put('/profile', [App\ProfileController::class, 'update'])->name('profile.update');
@@ -142,8 +182,12 @@ Route::middleware(['auth:web', 'not.suspended'])->group(function () {
         Route::post('/team/switch', [App\TeamController::class, 'switch'])->name('team.switch');
 
         Route::get('/products-export', [App\ProductController::class, 'export'])->name('products.export');
-        Route::post('/products-import', [App\ProductController::class, 'import'])->name('products.import');
-        Route::get('/business', [App\BusinessController::class, 'edit'])->name('business.edit');
+        Route::post('/products-import', [App\ProductController::class, 'import'])->name('products.import')->middleware(\App\Http\Middleware\RequireFeature::class.':import_export');
+        Route::get('/business', [App\BusinessController::class, 'index'])->name('business.index');
+        Route::get('/business/create', [App\BusinessController::class, 'create'])->name('business.create');
+        Route::post('/business', [App\BusinessController::class, 'store'])->middleware('throttle:10,1')->name('business.store');
+        Route::get('/business/edit', [App\BusinessController::class, 'edit'])->name('business.edit');
+        Route::post('/business/{business}/open', [App\BusinessController::class, 'open'])->whereUuid('business')->name('business.open');
         Route::put('/business', [App\BusinessController::class, 'update'])->name('business.update');
         Route::resource('products', App\ProductController::class)->except('show');
         Route::get('/customers-export', [App\CustomerController::class, 'export'])->name('customers.export');
@@ -154,19 +198,54 @@ Route::middleware(['auth:web', 'not.suspended'])->group(function () {
         Route::post('/orders/{order}/note', [App\OrderController::class, 'note'])->name('orders.note');
         Route::post('/orders/{order}/downloads', [App\OrderController::class, 'resend'])->middleware('throttle:6,1')->name('orders.downloads');
 
+        Route::get('/customers/{customer}/downloads', [App\CustomerDownloadController::class, 'index'])->name('customers.downloads');
+        Route::post('/downloads/{download}/resend', [App\CustomerDownloadController::class, 'resend'])->middleware('throttle:6,1')->name('downloads.resend');
+        Route::post('/downloads/{download}/reset', [App\CustomerDownloadController::class, 'reset'])->name('downloads.reset');
+
+        Route::get('/bundles/create', [App\BundleController::class, 'create'])->name('bundles.create')->middleware(\App\Http\Middleware\RequireFeature::class.':bundles');
+        Route::post('/bundles', [App\BundleController::class, 'store'])->name('bundles.store')->middleware(\App\Http\Middleware\RequireFeature::class.':bundles');
+        Route::get('/bundles/{product}/edit', [App\BundleController::class, 'edit'])->name('bundles.edit')->middleware(\App\Http\Middleware\RequireFeature::class.':bundles');
+        Route::put('/bundles/{product}', [App\BundleController::class, 'update'])->name('bundles.update')->middleware(\App\Http\Middleware\RequireFeature::class.':bundles');
+        Route::get('/products/{product}/related', [App\RelatedProductController::class, 'edit'])->name('related.edit')->middleware(\App\Http\Middleware\RequireFeature::class.':related_products');
+        Route::put('/products/{product}/related', [App\RelatedProductController::class, 'update'])->name('related.update')->middleware(\App\Http\Middleware\RequireFeature::class.':related_products');
+
+        Route::resource('bookable', App\BookableItemController::class)->except('show')->parameters(['bookable' => 'item'])->middleware(\App\Http\Middleware\RequireFeature::class.':bookings');
+        Route::get('/bookings', [App\BookingController::class, 'index'])->name('bookings.index')->middleware(\App\Http\Middleware\RequireFeature::class.':bookings');
+        Route::post('/bookings', [App\BookingController::class, 'store'])->name('bookings.store')->middleware(\App\Http\Middleware\RequireFeature::class.':bookings');
+        Route::get('/bookings-calendar', [App\BookingController::class, 'calendar'])->name('bookings.calendar')->middleware(\App\Http\Middleware\RequireFeature::class.':bookings');
+        Route::get('/bookings-export', [App\BookingController::class, 'export'])->name('bookings.export')->middleware(\App\Http\Middleware\RequireFeature::class.':bookings');
+        Route::post('/bookings/{booking}/status', [App\BookingController::class, 'status'])->name('bookings.status')->middleware(\App\Http\Middleware\RequireFeature::class.':bookings');
+
+        Route::get('/availability-check', [App\AvailabilityCheckController::class, 'index'])->name('availability.index');
+        Route::post('/availability-check', [App\AvailabilityCheckController::class, 'store'])->middleware('throttle:10,1')->name('availability.store');
+
+        Route::post('/orders/{order}/paylink', [App\OrderController::class, 'paylink'])->middleware(\App\Http\Middleware\RequireFeature::class.':merchant_payments')->name('orders.paylink');
+        Route::get('/accounts', [App\ConnectionController::class, 'index'])->name('connections.index');
+        Route::post('/accounts/{provider}', [App\ConnectionController::class, 'save'])->name('connections.save');
+        Route::post('/accounts/{provider}/test', [App\ConnectionController::class, 'test'])->middleware('throttle:6,1')->name('connections.test');
+        Route::delete('/accounts/{provider}', [App\ConnectionController::class, 'destroy'])->name('connections.destroy');
+        Route::get('/orders/{order}/shipping', [App\ShippingController::class, 'show'])->name('shipping.show');
+        Route::post('/orders/{order}/shipping', [App\ShippingController::class, 'store'])->name('shipping.store');
+        Route::post('/orders/{order}/shipping/quote', [App\ShippingController::class, 'quote'])->middleware([\App\Http\Middleware\RequireFeature::class.':shipping', 'throttle:10,1'])->name('shipping.quote');
+        Route::post('/shipments/{shipment}/label', [App\ShippingController::class, 'label'])->middleware([\App\Http\Middleware\RequireFeature::class.':shipping', 'throttle:6,1'])->name('shipping.label');
+        Route::get('/shipments/{shipment}/document', [App\ShippingController::class, 'document'])->name('shipping.document');
+        Route::post('/shipping/settings', [App\ShippingController::class, 'settings'])->name('shipping.settings');
+        Route::post('/shipments/{shipment}', [App\ShippingController::class, 'update'])->name('shipping.update');
+
         Route::get('/inventory', [App\InventoryController::class, 'index'])->name('inventory.index');
         Route::post('/inventory/{product}', [App\InventoryController::class, 'adjust'])->name('inventory.adjust');
         Route::get('/inventory-export', [App\InventoryController::class, 'export'])->name('inventory.export');
 
-        Route::get('/discounts', [App\DiscountController::class, 'index'])->name('discounts.index');
-        Route::post('/discounts', [App\DiscountController::class, 'store'])->name('discounts.store');
-        Route::post('/discounts/{discount}/toggle', [App\DiscountController::class, 'toggle'])->name('discounts.toggle');
-        Route::delete('/discounts/{discount}', [App\DiscountController::class, 'destroy'])->name('discounts.destroy');
+        Route::get('/discounts', [App\DiscountController::class, 'index'])->name('discounts.index')->middleware(\App\Http\Middleware\RequireFeature::class.':discount_codes');
+        Route::post('/discounts', [App\DiscountController::class, 'store'])->name('discounts.store')->middleware(\App\Http\Middleware\RequireFeature::class.':discount_codes');
+        Route::post('/discounts/{discount}/toggle', [App\DiscountController::class, 'toggle'])->name('discounts.toggle')->middleware(\App\Http\Middleware\RequireFeature::class.':discount_codes');
+        Route::delete('/discounts/{discount}', [App\DiscountController::class, 'destroy'])->name('discounts.destroy')->middleware(\App\Http\Middleware\RequireFeature::class.':discount_codes');
 
         Route::get('/products/{product}/files', [App\ProductFileController::class, 'index'])->name('files.index');
         Route::post('/products/{product}/files/presign', [App\ProductFileController::class, 'presign'])->middleware('throttle:60,1')->name('files.presign');
         Route::post('/products/{product}/files/complete', [App\ProductFileController::class, 'complete'])->middleware('throttle:60,1')->name('files.complete');
         Route::delete('/products/{product}/files/{file}', [App\ProductFileController::class, 'destroy'])->name('files.destroy');
+        Route::get('/assets', App\AssetController::class)->middleware('throttle:120,1')->name('assets');
         Route::post('/uploads/presign', [App\UploadController::class, 'presign'])->middleware('throttle:60,1')->name('uploads.presign');
         Route::post('/uploads/complete', [App\UploadController::class, 'complete'])->middleware('throttle:60,1')->name('uploads.complete');
     });

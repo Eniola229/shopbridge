@@ -85,13 +85,10 @@
 </section>
 
 <section class="pz-section pz-wrap pz-center">
-  <span class="pz-eyebrow">Prices</span><h2>Plans that grow with you.</h2><p class="pz-lead">Prices are in US dollars. Cancel any time.</p>
-  <div class="pz-plans">
-    @foreach ($plans as $p)
-      <div class="pz-plan pz-reveal {{ $p['badge'] ? 'pop' : '' }}"><div class="pz-plan-top"><h3>{{ $p['name'] }}</h3>@if($p['badge'])<span class="pz-badge">{{ $p['badge'] }}</span>@endif</div>
-        <div class="pz-price">${{ number_format($p['monthly'] / 100) }}<small> / month</small></div><p class="pz-plan-desc">{{ $p['description'] }}</p>
-        <a class="pz-btn {{ $p['badge'] ? 'pz-btn-primary' : 'pz-btn-dark' }} pz-btn-block" href="{{ route('pricing') }}">See what is included</a></div>
-    @endforeach
+  <span class="pz-eyebrow">Prices</span><h2>Plans that grow with you.</h2><p class="pz-lead">You are charged in US dollars. Cancel any time.</p>
+  <div class="sp" data-pricing data-interval="{{ $interval }}">
+    @include('partials.pricing-switch')
+    @include('partials.plan-cards', ['mode' => 'home'])
   </div>
   <p style="margin-top:28px"><a class="pz-btn pz-btn-ghost" href="{{ route('pricing') }}">Compare all plans <x-icon name="arrow-right" /></a></p>
 </section>
@@ -103,3 +100,6 @@
 
 <section class="pz-wrap"><div class="pz-cta pz-reveal"><x-mascot :size="110" mood="wave" /><h2>Your shop can start today.</h2><p>Create your account and add your first product.</p><a class="pz-btn pz-btn-primary pz-btn-lg" href="{{ route('register') }}">Get started <x-icon name="arrow-right" /></a></div></section>
 @endsection
+
+@push('head')<link rel="stylesheet" href="{{ asset('css/pricing.css') }}?v=2">@endpush
+@push('scripts')<script src="{{ asset('js/pricing.js') }}?v=2" defer></script>@endpush

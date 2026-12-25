@@ -11,6 +11,10 @@ class DashboardController extends Controller
 {
     public function __invoke()
     {
+        // First visit after choosing a plan: open the guided setup once. It records itself on view.
+        if (request()->user()->isBusinessOwner() && ! request()->user()->business()->setup_state) {
+            return redirect()->route('app.setup');
+        }
         return view('app.dashboard', [
             'stats' => [
                 'Products' => Product::count(),

@@ -19,7 +19,7 @@ class InventoryController extends Controller
         $term = '%'.addcslashes((string) $request->query('q'), '%_\\').'%';
 
         return view('app.inventory.index', [
-            'products' => Product::where(fn ($q) => $q->where('name', 'like', $term)->orWhere('sku', 'like', $term))
+            'products' => Product::where('type', '!=', 'bundle')->where(fn ($q) => $q->where('name', 'like', $term)->orWhere('sku', 'like', $term))
                 ->when($request->boolean('low'), fn ($q) => $q->whereIn('id', Product::lowStockIds()))->orderBy('name')->paginate(20)->withQueryString(),
             'movements' => $this->movements($request)->limit(50)->get(),
         ]);
@@ -28,6 +28,7 @@ class InventoryController extends Controller
     public function adjust(Request $request, Product $product, InventoryService $inventory)
     {
         $this->authorize('update', $product);
+        abort_if($product->type === 'bundle', 422, 'A bundle takes its stock from the items inside.');
         $data = $request->validate([
             'variant' => ['nullable', 'string', 'max:120'], 'change' => ['required', 'integer', 'not_in:0', 'between:-1000000,1000000'],
             'reason' => ['required', 'in:'.implode(',', array_keys(self::REASONS))], 'note' => ['nullable', 'string', 'max:190'],

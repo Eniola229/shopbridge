@@ -30,6 +30,8 @@ class ProductFileController extends Controller
         $ext = $this->extension($data['type']);
         abort_unless($ext, 422, 'Use a PDF, ZIP, EPUB, MP3, MP4, JPG or PNG file.');
 
+        app(\App\Services\PlanLimits::class)->ensureStorage($product->business_id, (int) $data['size']);
+
         $key = 'businesses/'.$product->business_id.'/files/'.Str::uuid7().'.'.$ext;
         $file = ProductFile::create(['product_id' => $product->id, 'r2_key' => $key, 'name' => $this->clean($data['name']), 'size' => $data['size']]);
         $storage = $r2->private();

@@ -12,4 +12,15 @@ class OrderItem extends Model
     public $timestamps = false;
 
     protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return ['components' => 'array', 'stock_taken' => 'boolean'];
+    }
+
+    /** Every product this line hands over, looking inside bundles. */
+    public function productIds(): array
+    {
+        return $this->components ? array_column($this->components, 'product_id') : [$this->product_id];
+    }
 }

@@ -37,6 +37,15 @@ class TeamController extends Controller
             return back()->withInput()->withErrors(['email' => 'This person is already in your team.']);
         }
 
+        // Seats are shared by all shops on the plan. Each person counts once.
+        $pool = \App\Services\PlanLimits::pool($business->id);
+        $members = BusinessMember::with('user')->whereIn('business_id', $pool)->get()->filter->user->map(fn ($m) => strtolower($m->user->email))->unique();
+        if (! $members->contains($email)) {
+            $open = BusinessInvitation::whereIn('business_id', $pool)->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->where('email', '!=', $email)
+                ->pluck('email')->map(fn ($e) => strtolower($e))->unique()->diff($members)->count();
+            app(\App\Services\PlanLimits::class)->ensureRoom('team_members', $members->count() + $open, 'email');
+        }
+
         $this->send($request, $email, $request->validated('role'));
 
         return back()->with('status', 'Invitation sent to '.$email.'.');

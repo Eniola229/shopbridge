@@ -4,9 +4,11 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProductRequest;
+use App\Models\BundleItem;
 use App\Models\Product;
 use App\Services\AuditLogger;
 use App\Services\InventoryService;
+use App\Services\PlanLimits;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
@@ -44,10 +46,12 @@ class ProductController extends Controller
         $in = fopen($request->file('file')->getRealPath(), 'r');
         $head = array_map(fn ($h) => strtolower(trim($h, " \xEF\xBB\xBF")), fgetcsv($in) ?: []);
         $added = $skipped = 0;
+        $limit = app(PlanLimits::class)->limit('products');
+        $room = $limit === null ? PHP_INT_MAX : max(0, $limit - PlanLimits::count(Product::class));
         while (($row = fgetcsv($in)) && $added + $skipped < 500) {
             $r = count($row) === count($head) ? array_combine($head, $row) : [];
             $v = validator($r, ['name' => 'required|max:190', 'price' => 'required|numeric|min:0|max:100000000', 'sku' => 'nullable|max:60', 'category' => 'nullable|max:80', 'stock' => 'nullable|integer|min:0|max:10000000']);
-            if ($v->fails() || (! empty($r['sku']) && Product::where('sku', $r['sku'])->exists())) {
+            if ($added >= $room || $v->fails() || (! empty($r['sku']) && Product::where('sku', $r['sku'])->exists())) {
                 $skipped++;
                 continue;
             }
@@ -69,6 +73,10 @@ class ProductController extends Controller
 
     public function store(ProductRequest $request, InventoryService $inventory)
     {
+        app(PlanLimits::class)->ensureRoom('products', PlanLimits::count(Product::class), 'name');
+        if ($request->input('type') === 'digital') {
+            app(PlanLimits::class)->ensureEnabled('digital_products', 'type');
+        }
         $product = DB::transaction(function () use ($request, $inventory) {
             $product = Product::create($request->columns() + ['currency' => $request->user()->business()->currency]);
             $this->opening($product, $inventory);
@@ -83,11 +91,19 @@ class ProductController extends Controller
     public function edit(Product $product)
     {
         $this->authorize('update', $product);
+        if ($product->type === 'bundle') {
+            return redirect()->route('app.bundles.edit', $product);
+        }
+
         return $this->form($product);
     }
 
     public function update(ProductRequest $request, Product $product, InventoryService $inventory)
     {
+        abort_if($product->type === 'bundle', 404);
+        if ($request->input('type') === 'digital' && $product->type !== 'digital') {
+            app(PlanLimits::class)->ensureEnabled('digital_products', 'type');
+        }
         $before = $product->only(['price_minor', 'status']);
         DB::transaction(function () use ($request, $product, $inventory) {
             $current = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
@@ -127,6 +143,10 @@ class ProductController extends Controller
     public function destroy(Product $product)
     {
         $this->authorize('delete', $product);
+        $used = BundleItem::where('product_id', $product->id)->whereIn('bundle_id', Product::where('type', 'bundle')->select('id'))->exists();
+        if ($used) {
+            return back()->with('error', $product->name.' is part of a bundle. Remove it from the bundle first.');
+        }
         AuditLogger::log('product.deleted', $product);
         // Free the SKU so it can be used again.
         $product->update(['sku' => null]);

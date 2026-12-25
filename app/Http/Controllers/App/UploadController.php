@@ -23,13 +23,18 @@ class UploadController extends Controller
         $size = (int) $request->validated('size');
         $purpose = $request->validated('purpose');
         $user = $request->user();
-        $folder = $purpose === 'avatar' ? 'users/'.$user->id.'/avatar' : 'businesses/'.$user->business()->id.'/products';
+        $folder = $purpose === 'avatar' ? 'users/'.$user->id.'/avatar' : 'businesses/'.$user->business()->id.'/'.['product' => 'products', 'bookable' => 'bookings', 'availability' => 'checks'][$purpose];
         $key = $folder.'/'.Str::uuid7().'.'.config('shopbridge.uploads.types')[$type];
+
+        if ($purpose !== 'avatar') {
+            app(\App\Services\PlanLimits::class)->ensureStorage($user->business()->id, $size);
+        }
 
         $large = $size > config('shopbridge.uploads.multipart_over_mb') * 1048576;
         $multipartId = $large ? $r2->createMultipart($key, $type) : null;
 
         $upload = new Upload(['r2_key' => $key, 'mime' => $type, 'size' => $size, 'user_id' => $user->id, 'purpose' => $purpose, 'multipart_id' => $multipartId]);
+        $upload->forceFill(['name' => Str::limit((string) $request->input('name'), 180, '') ?: null]);
         $upload->save();
 
         if (! $large) {
@@ -49,7 +54,7 @@ class UploadController extends Controller
     {
         $user = $request->user();
         $upload = Upload::where('user_id', $user->id)->whereNull('verified_at')->findOrFail($request->validated('id'));
-        abort_if($upload->purpose === 'product' && ! $user->canManageProducts(), 403);
+        abort_if($upload->purpose !== 'avatar' && ! $user->canManageProducts(), 403);
 
         if ($upload->multipart_id) {
             $r2->completeMultipart($upload->r2_key, $upload->multipart_id);

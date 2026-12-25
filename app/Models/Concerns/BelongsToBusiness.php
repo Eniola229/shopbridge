@@ -10,13 +10,13 @@ trait BelongsToBusiness
     public static function bootBelongsToBusiness(): void
     {
         static::addGlobalScope('business', function (Builder $query) {
-            if ($user = auth('web')->user()) {
+            if (! app()->bound('tenancy.public') && ($user = auth('web')->user())) {
                 $query->where($query->getModel()->getTable().'.business_id', $user->business()->id);
             }
         });
 
         static::creating(function ($model) {
-            if ($user = auth('web')->user()) {
+            if (! app()->bound('tenancy.public') && ($user = auth('web')->user())) {
                 $model->business_id = $user->business()->id;
             }
         });

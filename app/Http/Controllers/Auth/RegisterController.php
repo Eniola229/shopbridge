@@ -35,6 +35,7 @@ class RegisterController extends Controller
             'last_login_ip' => $request->ip(),
         ]);
 
+        $user->forceFill(['plan_required' => true])->save();
         LegalAcceptance::record($user, $request->ip());
         event(new Registered($user));
         AuditLogger::log('user.registered', $user);

@@ -19,7 +19,7 @@ class PresignUploadRequest extends FormRequest
         return [
             'type' => ['required', Rule::in(array_keys(config('shopbridge.uploads.types')))],
             'size' => ['required', 'integer', 'min:1', 'max:'.$max],
-            'purpose' => ['required', Rule::in(['product', 'avatar'])],
+            'purpose' => ['required', Rule::in(['product', 'avatar', 'bookable', 'availability'])],
         ];
     }
 

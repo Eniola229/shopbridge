@@ -1,0 +1,8 @@
+-- Stage 4, part 3. Use this OR "php artisan migrate", not both. Then run: php artisan db:seed --class=FeatureSeeder --force
+create table `features` (`key` varchar(40) not null, `name` varchar(80) not null, `area` varchar(40) not null, `unit` varchar(30) null, `sort` int unsigned not null default '0', `status` varchar(10) not null default 'active', `message` varchar(255) null, `resume_at` timestamp null, primary key (`key`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci'  ;
+create table `plan_features` (`plan_id` char(36) not null, `feature_key` varchar(40) not null, `enabled` tinyint(1) not null default '0', `quota` bigint unsigned null, primary key (`plan_id`, `feature_key`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci'  ;
+alter table `plan_features` add constraint `plan_features_plan_id_foreign` foreign key (`plan_id`) references `plans` (`id`) on delete cascade  ;
+create table `feature_overrides` (`id` char(36) not null, `business_id` char(36) not null, `feature_key` varchar(40) not null, `enabled` tinyint(1) not null, `quota` bigint unsigned null, `reason` varchar(255) not null, `expires_at` timestamp null, `created_at` timestamp null, `updated_at` timestamp null, primary key (`id`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci'  ;
+alter table `feature_overrides` add unique `feature_overrides_business_id_feature_key_unique`(`business_id`, `feature_key`)  ;
+alter table `feature_overrides` add constraint `feature_overrides_business_id_foreign` foreign key (`business_id`) references `businesses` (`id`) on delete cascade  ;
+INSERT INTO migrations (migration, batch) SELECT '2026_12_24_000004_stage_four_features', COALESCE(MAX(batch),0)+1 FROM migrations;

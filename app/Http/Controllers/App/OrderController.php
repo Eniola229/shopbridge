@@ -22,9 +22,19 @@ class OrderController extends Controller
     public function export(Request $request)
     {
         abort_unless($request->user()->canManageProducts(), 403);
-        $rows = $this->filtered($request)->get()->map(fn ($o) => [$o->reference, $o->created_at->toDateTimeString(), $o->customer->name, $o->customer->email, $o->status, $o->currency, number_format($o->discount_minor / 100, 2, '.', ''), number_format($o->tax_minor / 100, 2, '.', ''), number_format($o->total_minor / 100, 2, '.', '')]);
+        $rows = $this->filtered($request)->get()->map(fn ($o) => [$o->reference, $o->created_at->toDateTimeString(), $o->customer->name, $o->customer->email, $o->status, $o->currency, number_format($o->discount_minor / 100, 2, '.', ''), number_format($o->shipping_minor / 100, 2, '.', ''), number_format($o->tax_minor / 100, 2, '.', ''), number_format($o->total_minor / 100, 2, '.', '')]);
 
-        return Csv::download('orders.csv', ['reference', 'date', 'customer', 'email', 'status', 'currency', 'discount', 'tax', 'total'], $rows);
+        return Csv::download('orders.csv', ['reference', 'date', 'customer', 'email', 'status', 'currency', 'discount', 'delivery', 'tax', 'total'], $rows);
+    }
+
+    public function paylink(Request $request, Order $order)
+    {
+        abort_if($request->user()->businessRole() === 'viewer', 403);
+        if (! $order->pay_token && $order->status === 'pending_payment') {
+            $order->update(['pay_token' => \Illuminate\Support\Str::random(40)]);
+        }
+
+        return back()->with('status', 'Payment link ready. Send it to your customer.');
     }
 
     public function create(Request $request)
@@ -46,7 +56,7 @@ class OrderController extends Controller
     {
         abort_if($request->user()->businessRole() === 'viewer', 403);
         $data = $this->validated($request) + $request->validate(['customer_id' => ['required', 'uuid']]);
-        $order = $orders->create(Customer::findOrFail($data['customer_id']), $data['lines'], $data['note'] ?? null, $data['discount_code'] ?? null);
+        $order = $orders->create(Customer::findOrFail($data['customer_id']), $data['lines'], $data['note'] ?? null, $data['discount_code'] ?? null, $data['delivery_zone'] ?? null);
         if ($request->boolean('notify')) {
             $orders->notify($order);
         }
@@ -58,7 +68,7 @@ class OrderController extends Controller
     {
         abort_if($request->user()->businessRole() === 'viewer', 403);
         $data = $this->validated($request);
-        $orders->update($order, $data['lines'], $data['note'] ?? null, $data['discount_code'] ?? null);
+        $orders->update($order, $data['lines'], $data['note'] ?? null, $data['discount_code'] ?? null, $data['delivery_zone'] ?? null);
 
         return redirect()->route('app.orders.show', $order)->with('status', 'Order updated.');
     }
@@ -111,14 +121,15 @@ class OrderController extends Controller
 
     private function form(?Order $order)
     {
-        return view('app.orders.form', ['order' => $order, 'customers' => Customer::orderBy('name')->get(), 'products' => Product::where('status', 'active')->orderBy('name')->get()]);
+        return view('app.orders.form', ['zones' => auth('web')->user()->business()->zones(), 'order' => $order, 'customers' => Customer::orderBy('name')->get(), 'products' => Product::where(fn ($q) => $q->where('status', 'active')
+            ->when($order, fn ($q) => $q->orWhereIn('id', $order->items->pluck('product_id'))))->orderBy('name')->get()]);
     }
 
     /** Each row's choice is "product id" or "product id|option". */
     private function validated(Request $request): array
     {
         $data = $request->validate([
-            'note' => ['nullable', 'string', 'max:2000'], 'discount_code' => ['nullable', 'string', 'max:40'],
+            'note' => ['nullable', 'string', 'max:2000'], 'discount_code' => ['nullable', 'string', 'max:40'], 'delivery_zone' => ['nullable', 'string', 'max:60'],
             'items' => ['required', 'array', 'max:50'], 'items.*.choice' => ['nullable', 'string', 'max:200'], 'items.*.quantity' => ['nullable', 'integer', 'min:1', 'max:10000'],
         ]);
         if (collect($data['items'])->contains(fn ($l) => empty($l['choice']) && ! empty($l['quantity']))) {

@@ -2,6 +2,12 @@
 @section('title', 'Website media')
 @section('content')
 <p id="media-msg" class="alert alert-info d-none" role="status"></p>
+<form method="GET" class="d-flex gap-2 flex-wrap mb-3">
+  <select class="form-select w-auto" name="page" aria-label="Page"><option value="">All pages</option>@foreach ($pages as $k => $v)<option value="{{ $k }}" @selected(request('page') === $k)>{{ $v }}</option>@endforeach</select>
+  <label class="form-check align-self-center mb-0"><input class="form-check-input" type="checkbox" name="empty" value="1" @checked(request()->boolean('empty'))> <span class="form-check-label">Empty only</span></label>
+  <button class="btn btn-outline-primary">Filter</button>
+</form>
+@if (! $slots)<p>No slots match.</p>@endif
 <div class="row" id="media" data-presign="{{ route('admin.media.presign') }}" data-complete="{{ route('admin.media.complete') }}">
   @foreach ($slots as $slot => $label)
   @php $m = \App\Support\Media::get($slot); @endphp

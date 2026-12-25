@@ -15,7 +15,12 @@
   @endforeach
   <label class="form-label" for="tax_rates">Tax by country</label>
   <textarea class="form-control" id="tax_rates" name="tax_rates" rows="3" placeholder="NG=7.5&#10;*=0">{{ old('tax_rates', collect($business->taxRates())->map(fn ($v, $k) => $k.'='.$v)->implode("\n")) }}</textarea>
-  <div class="form-text mb-3">One per line: two-letter country code, then the percent. Use * for all other countries. Tax is added on top of your prices.</div>
+  <div class="form-text mb-3">One per line: two-letter country code, then the percent. Use * for all other countries.</div>
+  <label class="form-check"><input class="form-check-input" type="checkbox" name="tax_inclusive" value="1" @checked(old('tax_inclusive', $business->tax_inclusive))> <span class="form-check-label">My prices already include tax</span></label>
+  <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="tax_shipping" value="1" @checked(old('tax_shipping', $business->tax_shipping))> <span class="form-check-label">Charge tax on delivery fees</span></label>
+  <label class="form-label" for="delivery_zones">Delivery zones and fees</label>
+  <textarea class="form-control" id="delivery_zones" name="delivery_zones" rows="4" placeholder="Lagos | NG | 1500 | 50000&#10;Pickup | * | 0&#10;Abroad | * | 20000">{{ old('delivery_zones', \App\Support\DeliveryZones::text($business->zones())) }}</textarea>
+  <div class="form-text mb-3">One per line: name | country codes (or *) | fee | free when the order reaches (optional).</div>
   @if (auth()->user()->isBusinessOwner())<button class="btn btn-primary">Save</button>@endif
 </form></div></div>
 @endsection

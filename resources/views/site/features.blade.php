@@ -1,5 +1,6 @@
 @extends('layouts.site')
 @section('content')
+@include('partials.page-media', ['key' => 'features.hero', 'label' => 'Features'])
 <section class="pz-section pz-wrap pz-center"><span class="pz-chip"><x-icon name="layers" /> Features</span><h1>Everything to sell through conversations</h1><p class="pz-lead">Products, orders, chat and promotion, released in stages.</p></section>
 @include('partials.channels')
 <section class="pz-wrap">

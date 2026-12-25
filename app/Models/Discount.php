@@ -27,6 +27,10 @@ class Discount extends Model
 
     public function amountOff(int $subtotal): int
     {
+        if ($this->type === 'shipping') {
+            return 0; // it removes the delivery fee instead
+        }
+
         return min($subtotal, $this->type === 'percent' ? (int) round($subtotal * $this->value / 100) : $this->value);
     }
 }

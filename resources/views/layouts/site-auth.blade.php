@@ -32,7 +32,11 @@
     @yield('content')
     @yield('below')
   </div></div>
-  <div class="pz-auth-side"><x-media slot_key="auth.side_media" tint="2" label="" />
+  <div class="pz-auth-side">@php
+      $route = (string) request()->route()?->getName();
+      $sidePage = match (true) { str_starts_with($route, 'password.') => 'password', str_starts_with($route, 'verification.') => 'verify', str_starts_with($route, 'team.invite') => 'invite', str_starts_with($route, 'two-factor') => 'two_factor', default => $route };
+    @endphp
+    <x-media :slot_key="\App\Support\Media::has($sidePage.'.side') ? $sidePage.'.side' : 'auth.side_media'" tint="2" label="" />
     <div class="pz-auth-card" aria-label="Your steps">
       <h2>{{ $flow === 'login' ? 'Welcome back. Here is what is next.' : ($flow === 'reset' ? 'Three quick steps.' : 'Your way to selling') }}</h2>
       <ol>@foreach ($steps as $i => [$t, $s])<li class="{{ $i + 1 < $now ? 'done' : ($i + 1 === $now ? 'now' : 'later') }}"><b>@if ($i + 1 < $now)<x-icon name="check" />@else{{ $i + 1 }}@endif</b><span><strong>{{ $t }}</strong><small>{{ $s }}</small></span></li>@endforeach</ol>

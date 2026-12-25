@@ -14,7 +14,7 @@ window.sbUpload = function (file, urls, purpose, extra) {
       .catch(function (err) { if (again) throw err; return put(url, body, headers, true); });
   }
 
-  return post(urls.presign, Object.assign({ type: file.type, size: file.size, purpose: purpose }, extra || {})).then(function (p) {
+  return post(urls.presign, Object.assign({ type: file.type, size: file.size, name: file.name, purpose: purpose }, extra || {})).then(function (p) {
     var sent;
     if (p.parts) {
       sent = p.parts.reduce(function (chain, url, i) {

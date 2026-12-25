@@ -20,9 +20,9 @@ class SiteController extends Controller
         return view($view, ['c' => $this->content(), 'title' => $title, 'description' => $description] + $data);
     }
 
-    public function home()
+    public function home(Request $request)
     {
-        return $this->page('site.home', Brand::name().': sell through conversations', $this->content()['hero']['sub'], ['home' => true, 'plans' => require resource_path('content/plans.php')]);
+        return $this->page('site.home', Brand::name().': sell through conversations', $this->content()['hero']['sub'], ['home' => true, 'plans' => \App\Models\Plan::forSite(), 'interval' => $request->query('interval') === 'year' ? 'year' : 'month']);
     }
 
     public function features()
@@ -40,7 +40,7 @@ class SiteController extends Controller
     public function pricing(Request $request)
     {
         return $this->page('site.pricing', 'Pricing', 'Plans and prices.', [
-            'plans' => require resource_path('content/plans.php'),
+            'plans' => \App\Models\Plan::forSite(),
             'interval' => $request->query('interval') === 'year' ? 'year' : 'month',
         ]);
     }

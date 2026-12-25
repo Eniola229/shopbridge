@@ -22,13 +22,13 @@ class DiscountController extends Controller
         $request->merge(['code' => Str::upper(trim((string) $request->input('code')))]);
         $data = $request->validate([
             'code' => ['required', 'alpha_dash', 'max:40', Rule::unique('discounts')->where('business_id', $request->user()->business()->id)],
-            'type' => ['required', 'in:percent,fixed'],
-            'value' => ['required', 'numeric', 'gt:0', $request->input('type') === 'percent' ? 'max:100' : 'max:100000000', $request->input('type') === 'percent' ? 'integer' : 'decimal:0,2'],
+            'type' => ['required', 'in:percent,fixed,shipping'],
+            'value' => ['exclude_if:type,shipping', 'required', 'numeric', 'gt:0', $request->input('type') === 'percent' ? 'max:100' : 'max:100000000', $request->input('type') === 'percent' ? 'integer' : 'decimal:0,2'],
             'minimum' => ['nullable', 'numeric', 'min:0', 'max:100000000'], 'max_uses' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'starts_on' => ['nullable', 'date'], 'ends_on' => ['nullable', 'date', ...($request->filled('starts_on') ? ['after_or_equal:starts_on'] : [])],
         ]);
         $discount = Discount::create([
-            'code' => $data['code'], 'type' => $data['type'], 'value' => $data['type'] === 'percent' ? (int) $data['value'] : (int) round($data['value'] * 100),
+            'code' => $data['code'], 'type' => $data['type'], 'value' => $data['type'] === 'shipping' ? 0 : ($data['type'] === 'percent' ? (int) $data['value'] : (int) round($data['value'] * 100)),
             'min_minor' => (int) round(($data['minimum'] ?? 0) * 100), 'max_uses' => $data['max_uses'] ?? null, 'starts_on' => $data['starts_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null,
         ]);
         AuditLogger::log('discount.created', $discount);
