@@ -49,5 +49,6 @@
 /* Keep checking the payment, but never reload over an open chat. */
 setInterval(function () { if (!document.querySelector('.sp-panel:not([hidden])')) location.reload(); }, 5000);
 </script>
+@include('partials.tracking')
 </body>
 </html>

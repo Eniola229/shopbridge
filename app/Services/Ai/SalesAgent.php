@@ -30,6 +30,10 @@ use Illuminate\Support\Str;
  */
 class SalesAgent
 {
+    private bool $wholesale = false;
+
+    private bool $approvedBuyer = false;
+
     public function __construct(
         private AiRouter $ai,
         private Outbox $outbox,
@@ -173,6 +177,8 @@ class SalesAgent
     {
         $money = fn (?int $minor, ?string $currency = null) => ($currency ?: $b->currency).' '.number_format((int) $minor / 100, 2);
         $customer = $to->customer_id ? Customer::find($to->customer_id) : null;
+        $this->wholesale = \App\Services\Commerce\Gate::allows($b->id, 'wholesale');
+        $this->approvedBuyer = (bool) $customer?->wholesale;
 
         return [
             'shop' => ['name' => $b->name, 'about' => Str::limit((string) $b->description, 800), 'phone' => $b->phone, 'address' => $b->address,
@@ -196,15 +202,38 @@ class SalesAgent
             ->sortByDesc(fn ($x) => $x[1])->take(12)->pluck(0);
 
         return $ranked->map(function (Product $p) {
+            $bulk = $this->wholesale && $p->wholesale_price_minor !== null && (! $p->wholesale_approved_only || $this->approvedBuyer);
             $price = fn ($minor) => $p->currency.' '.number_format((int) $minor / 100, 2);
 
             return [
                 'id' => $p->id, 'name' => $p->name, 'category' => $p->category, 'price' => $price($p->price_minor), 'about' => Str::limit((string) $p->description, 300),
                 'stock' => $p->type === 'digital' ? 'always available' : ($p->availableStock() ?? 'not tracked'),
                 'options' => collect($p->type === 'bundle' ? [] : ($p->variants ?? []))->map(fn ($v) => ['name' => $v['name'], 'price' => $price($v['price_minor'] ?? $p->price_minor), 'stock' => $v['stock'] ?? $p->stock ?? 'not tracked'])->all(),
+                'wholesale' => $bulk ? $price($p->wholesale_price_minor).' each from '.$p->wholesale_min_qty.' units' : null,
+                // Only when there is more than one place, so pickup and "where is it" questions can be answered.
+                'stock_by_location' => $this->byLocation($p),
+                'names_in_other_languages' => \Illuminate\Support\Facades\DB::table('product_translations')->where('product_id', $p->id)->pluck('name', 'locale')->filter()->all() ?: null,
                 'goes_with' => $p->related()->where('status', 'active')->limit(3)->pluck('name')->all(),
             ];
         })->values()->all();
+    }
+
+    private function byLocation(Product $p): ?array
+    {
+        $places = \App\Services\Commerce\Locations::all($p->business_id)->where('active', true);
+        if ($places->count() < 2 || $p->type !== 'physical') {
+            return null;
+        }
+        $locations = app(\App\Services\Commerce\Locations::class);
+        $label = fn ($rows) => collect($rows)->mapWithKeys(fn ($n, $name) => [$name.(($city = $places->firstWhere('name', $name)?->city) ? ', '.$city : '') => $n])->all();
+        $out = $p->stock === null ? [] : ['all' => $label($locations->breakdown($p, '', $places))];
+        foreach ($p->variants ?? [] as $v) {
+            if (($v['stock'] ?? null) !== null) {
+                $out[$v['name']] = $label($locations->breakdown($p, \App\Services\InventoryService::key($v), $places));
+            }
+        }
+
+        return $out ?: null;
     }
 
     private function ask(Business $b, Conversation $to, array $context, string $words, ?array $seen): array
@@ -363,7 +392,16 @@ class SalesAgent
             ]);
             $to->forceFill(['customer_id' => $customer->id])->save();
         }
-        $order = $this->orders->create($customer, $p['lines'], 'Created by the assistant from a chat', null, $p['zone']);
+        $note = 'Created by the assistant from a chat';
+        try {
+            $order = $this->orders->create($customer, $p['lines'], $note, $this->affiliateCode($b, $to), $p['zone']);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if (! isset($e->errors()['discount_code'])) {
+                throw $e;
+            }
+            // An expired or used-up code must not lose the sale.
+            $order = $this->orders->create($customer, $p['lines'], $note, null, $p['zone']);
+        }
         $text = "Your order {$order->reference} is in:\n".$order->items()->get()->map(fn ($i) => $i->quantity.' x '.$i->name.($i->variant ? ' ('.$i->variant.')' : ''))->join("\n")
             ."\nTotal: ".$order->currency.' '.number_format($order->total_minor / 100, 2);
         if (Permissions::mode($b, 'payment_links') === 'auto' && ($link = $this->payLink($b, $order))) {
@@ -371,6 +409,29 @@ class SalesAgent
         }
 
         return $text;
+    }
+
+    /** The latest affiliate code the customer typed in this chat. Matched in code, never chosen by the model. */
+    private function affiliateCode(Business $b, Conversation $to): ?string
+    {
+        if (! $this->features->for('affiliates', $b->id)['enabled']) {
+            return null;
+        }
+        $codes = DB::table('affiliates')->where('business_id', $b->id)->pluck('code');
+        if ($codes->isEmpty()) {
+            return null;
+        }
+        $said = DB::table('messages')->where(['conversation_id' => $to->id, 'direction' => 'in'])
+            ->where('created_at', '>', now()->subDays(7))->orderByDesc('created_at')->limit(30)->pluck('body');
+        foreach ($said as $body) {
+            foreach ($codes as $code) {
+                if (preg_match('/(?<![A-Za-z0-9])'.preg_quote($code, '/').'(?![A-Za-z0-9])/i', (string) $body)) {
+                    return $code;
+                }
+            }
+        }
+
+        return null;
     }
 
     private function payLink(Business $b, Order $order): ?string

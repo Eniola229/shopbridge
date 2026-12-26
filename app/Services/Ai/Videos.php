@@ -237,7 +237,7 @@ class Videos
 
             return $this->pipeline->create($p->business_id, $p->user_id, $kind, $input, $units, null, $p->id);
         };
-        $voice = $p->voice_text && $this->limits->limit('voice', $p->business_id) !== 0 && Models::forTask('voiceover');
+        $voice = $p->voice_text && $this->limits->limit('voice', $p->business_id) !== 0 && Models::forTask('voiceover') && Models::forTask('video_audio');
         try {
             if (! $done && $scenes->count() > 1) {
                 return $make('merge', ['video_urls' => $scenes->map(fn ($s) => MediaPipeline::url($s->video_key))->values()->all()], $seconds);

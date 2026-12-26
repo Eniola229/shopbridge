@@ -45,10 +45,11 @@ class InboxController extends Controller
 
     public function conversations(Request $request)
     {
-        $data = $request->validate(['filter' => ['nullable', 'in:all,unread,mine,unassigned'], 'q' => ['nullable', 'string', 'max:100'], 'limit' => ['nullable', 'integer', 'min:1', 'max:500']]);
+        $data = $request->validate(['filter' => ['nullable', 'in:all,unread,mine,unassigned'], 'channel' => ['nullable', 'in:whatsapp,instagram,messenger,x,web'], 'q' => ['nullable', 'string', 'max:100'], 'limit' => ['nullable', 'integer', 'min:1', 'max:500']]);
         $filter = $data['filter'] ?? 'all';
         $limit = (int) ($data['limit'] ?? self::PAGE);
         $rows = Conversation::with('assignee')
+            ->when($data['channel'] ?? null, fn ($q, $channel) => $q->where('channel', $channel))
             ->when($filter === 'unread', fn ($q) => $q->where('unread_count', '>', 0))
             ->when($filter === 'mine', fn ($q) => $q->where('assigned_user_id', $request->user()->id))
             ->when($filter === 'unassigned', fn ($q) => $q->whereNull('assigned_user_id'))
@@ -279,7 +280,7 @@ class InboxController extends Controller
 
     private function summary(Conversation $c): array
     {
-        return ['id' => $c->id, 'name' => $c->label(), 'channel' => Channels::NAMES[$c->channel], 'preview' => $c->preview, 'unread' => $c->unread_count,
+        return ['id' => $c->id, 'name' => $c->label(), 'channel' => Channels::name($c->channel), 'preview' => $c->preview, 'unread' => $c->unread_count,
             'at' => $c->last_message_at?->toIso8601String(), 'assignee' => $c->assignee?->name, 'mode' => $c->mode];
     }
 

@@ -65,6 +65,14 @@ class Models
         Setting::set('ai.models', array_values($models));
     }
 
+    /** A model's own key when it has one, else the one key saved for its company. Null when neither. */
+    public static function key(array $m): ?string
+    {
+        $stored = ($m['key'] ?? null) ?: ($m['provider'] === 'custom' ? null : Setting::get('ai.provider_key.'.$m['provider']));
+
+        return $stored ? \Illuminate\Support\Facades\Crypt::decryptString($stored) : null;
+    }
+
     public static function providersOff(): array
     {
         return Setting::json('ai.providers_off');
@@ -72,7 +80,7 @@ class Models
 
     public static function usable(array $m): bool
     {
-        return $m['enabled'] && ! in_array($m['provider'], self::providersOff(), true);
+        return $m['enabled'] && (! empty($m['key']) || Setting::get('ai.provider_key.'.$m['provider'])) && ! in_array($m['provider'], self::providersOff(), true);
     }
 
     public static function defaultId(): ?string

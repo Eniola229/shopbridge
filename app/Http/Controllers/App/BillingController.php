@@ -79,6 +79,8 @@ class BillingController extends Controller
             return back()->with('error', 'Payment could not be started. Please try again.');
         }
 
+        \App\Services\Tracking\Tracking::event('checkout_started', $request->user(), ['value' => app(Pricing::class)->withCoupon($plan, $data['interval'], $coupon)[0] / 100, 'currency' => 'USD']);
+
         // A page that moves on by itself, because the security policy stops a form redirecting off-site.
         return view('app.billing.go', ['url' => $url]);
     }

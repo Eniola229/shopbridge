@@ -7,7 +7,7 @@
   <h2 class="h5">How it works</h2>
   <div class="row g-3">
     @foreach ([
-      ['1', 'Add a model', 'Pick the company, paste the model ID and your API key. Add as many as you like.'],
+      ['1', 'Save your key', 'Paste it under AI company keys. For Gemini, the models are added for you.'],
       ['2', 'Choose who does what', 'For each AI feature, pick a model. If you pick nothing, it uses the default one.'],
       ['3', 'Tell it how to behave', 'Optional. Edit the written instructions for each feature under Instructions.'],
     ] as [$n, $title, $text])
@@ -17,13 +17,27 @@
   <div class="mt-3"><a class="btn btn-outline-primary btn-sm" href="{{ route('admin.ai.skills.index') }}">Instructions (AI skills)</a> <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.ai.usage') }}">Usage and cost</a></div>
 </div></div>
 
+<div class="card mt-4"><div class="card-body">
+  <h2 class="h5">AI company keys</h2>
+  <p class="small text-body-secondary">One key works for all of that company’s models. Saving a Google key sets up the Gemini models for you.</p>
+  @foreach ($providers as $p => [$label])
+    @continue($p === 'custom')
+    <form class="row g-2 align-items-center mb-2" method="POST" action="{{ route('admin.ai.provider-key') }}">@csrf @method('PUT')
+      <input type="hidden" name="provider" value="{{ $p }}">
+      <label class="col-md-4" for="pk-{{ $p }}">{{ $label }} @if (in_array($p, $savedKeys, true))<span class="badge text-bg-success">Key saved</span>@endif</label>
+      <div class="col-md-6"><input class="form-control" id="pk-{{ $p }}" name="key" type="password" autocomplete="new-password" maxlength="500" placeholder="{{ in_array($p, $savedKeys, true) ? 'Paste a new key, or save empty to remove' : 'Paste API key' }}"></div>
+      <div class="col-md-2"><button class="btn btn-primary btn-sm">Save</button></div>
+    </form>
+  @endforeach
+</div></div>
+
 <h2 class="h5 mt-4">1. Your models</h2>
-@if (! $models)<div class="alert alert-warning">No model yet, so the AI features are off. Add your first one below.</div>@endif
+@if (! $models)<div class="alert alert-warning">No model yet, so the AI features are off. Save your Google (Gemini) key above and the Gemini models are added for you.</div>@endif
 @foreach ($models as $id => $m)
   <div class="card mb-2"><div class="card-body">
     <div class="d-flex flex-wrap align-items-center gap-2">
       <div class="me-auto"><strong>{{ $m['name'] }}</strong> @if ($id === $defaultId)<span class="badge text-bg-success">Default</span>@endif
-        <div class="small text-body-secondary">{{ $providers[$m['provider']][0] }} &middot; <code>{{ $m['model'] }}</code> &middot; {{ $kinds[$m['kind']][0] }} &middot; key saved{{ $m['enabled'] ? '' : ' · switched off' }}</div></div>
+        <div class="small text-body-secondary">{{ $providers[$m['provider']][0] }} &middot; <code>{{ $m['model'] }}</code> &middot; {{ $kinds[$m['kind']][0] }} &middot; {{ $m['has_key'] ? 'own key' : (in_array($m['provider'], $savedKeys, true) ? 'company key' : 'no key') }}{{ $m['enabled'] ? '' : ' · switched off' }}</div></div>
       @foreach (['test' => 'Test', 'default' => 'Make default', 'delete' => 'Delete'] as $action => $label)
         @continue($action === 'default' && $id === $defaultId)
         <form method="POST" action="{{ route('admin.ai.models.action', [$id, $action]) }}" @if ($action === 'delete') onsubmit="return confirm('Delete this model and its key?')" @endif>@csrf<button class="btn btn-sm {{ $action === 'delete' ? 'btn-outline-danger' : 'btn-outline-primary' }}">{{ $label }}</button></form>

@@ -13,7 +13,8 @@ class ZernioWebhook extends Command
 
     public function handle(ZernioClient $zernio): int
     {
-        $url = $this->argument('url') ?: rtrim((string) config('app.url'), '/').'/webhooks/zernio';
+        $url = $this->argument('url')
+    ?: config('services.zernio.webhook_url');
         foreach ($zernio->call('get', '/webhooks')['data'] ?? [] as $hook) {
             if (($hook['url'] ?? null) === $url) {
                 $this->warn('A webhook for '.$url.' already exists. Delete it in Zernio first, or copy its secret from there.');

@@ -31,7 +31,7 @@ class CustomerController extends Controller
         $orders = $customer->orders()->latest()->get();
 
         $timeline = collect($orders->map(fn ($o) => [$o->created_at, 'Order '.$o->reference.' ('.str_replace('_', ' ', $o->status).')', route('app.orders.show', $o)]))
-            ->merge(\App\Models\Conversation::where('customer_id', $customer->id)->get()->map(fn ($c) => [$c->last_message_at ?? $c->created_at, 'Conversation on '.(\App\Services\Channels\Channels::NAMES[$c->channel] ?? $c->channel), route('app.inbox.index')]))
+            ->merge(\App\Models\Conversation::where('customer_id', $customer->id)->get()->map(fn ($c) => [$c->last_message_at ?? $c->created_at, 'Conversation on '.\App\Services\Channels\Channels::name($c->channel), route('app.inbox.index')]))
             ->merge(\Illuminate\Support\Facades\DB::table('automation_sends')->where('customer_id', $customer->id)->where('status', 'sent')->get()->map(fn ($s) => [\Illuminate\Support\Carbon::parse($s->created_at), 'Automated message: '.str_replace('_', ' ', $s->key), null]))
             ->sortByDesc(fn ($e) => $e[0])->take(20)->values();
 

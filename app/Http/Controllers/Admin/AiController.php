@@ -22,15 +22,20 @@ class AiController extends Controller
     public function index()
     {
         $this->authorize('ai.manage');
+        // A saved Gemini key with no Gemini models yet: add them now. Runs once, so your later changes stay.
+        if (Setting::get('ai.provider_key.google') && ! Setting::get('ai.gemini_seeded') && ! isset(Models::all()['gemini-lite'])) {
+            (new \Database\Seeders\GeminiSeeder())->run();
+        }
 
         return view('admin.ai.index', [
             // The stored keys never go to the page.
-            'models' => array_map(fn ($m) => array_diff_key($m, ['key' => true]), Models::all()),
+            'models' => array_map(fn ($m) => ['has_key' => ! empty($m['key'])] + array_diff_key($m, ['key' => true]), Models::all()),
             'defaultId' => Models::defaultId(),
             'providers' => Models::PROVIDERS,
             'tasks' => Models::TASKS,
             'kinds' => Models::KINDS,
             'providersOff' => Models::providersOff(),
+            'savedKeys' => array_values(array_filter(array_keys(Models::PROVIDERS), fn ($p) => (bool) Setting::get('ai.provider_key.'.$p))),
             'switches' => DB::table('features')->whereIn('key', array_keys(self::SWITCHES))->pluck('status', 'key'),
             'caps' => \App\Services\Ai\Spend::caps(),
             'plans' => \App\Models\Plan::orderBy('sort')->get(),
@@ -89,6 +94,26 @@ class AiController extends Controller
         ]);
     }
 
+    /** One key for every model of a company. Saving it for Google also sets up the Gemini models the first time. */
+    public function providerKey(Request $request)
+    {
+        $this->authorize('ai.manage');
+        $data = $request->validate(['provider' => ['required', Rule::in(array_diff(array_keys(Models::PROVIDERS), ['custom']))], 'key' => ['nullable', 'string', 'max:500']]);
+        $provider = $data['provider'];
+        $key = trim((string) ($data['key'] ?? ''));
+        Setting::set('ai.provider_key.'.$provider, $key === '' ? null : Crypt::encryptString($key));
+        if ($key !== '') {
+            // The shared key replaces any key typed on single models of this company.
+            Models::save(array_map(fn ($m) => $m['provider'] === $provider ? ['key' => null] + $m : $m, Models::all()));
+            if ($provider === 'google' && ! isset(Models::all()['gemini-lite'])) {
+                (new \Database\Seeders\GeminiSeeder())->run();
+            }
+        }
+        AuditLogger::log($key === '' ? 'ai.provider_key_removed' : 'ai.provider_key_saved', null, [], ['provider' => $provider]);
+
+        return back()->with('status', $key === '' ? 'Key removed.' : 'Key saved. Press Test on a model to check it.');
+    }
+
     public function store(Request $request)
     {
         return $this->saveModel($request, null);
@@ -123,7 +148,7 @@ class AiController extends Controller
             'name' => ['required', 'string', 'max:60'],
             'provider' => ['required', Rule::in(array_keys(Models::PROVIDERS))],
             'model' => ['required', 'string', 'max:150', 'regex:/^[\w.:\/@-]+$/', 'not_regex:/\.\./'],
-            'key' => [$old && ! $moved ? 'nullable' : 'required', 'string', 'max:500'],
+            'key' => [($old && ! $moved) || ($request->input('provider') !== 'custom' && Setting::get('ai.provider_key.'.$request->input('provider'))) ? 'nullable' : 'required', 'string', 'max:500'],
             'base_url' => ['nullable', 'required_if:provider,custom', 'url', 'starts_with:https://', 'max:300'],
         ], ['price.required' => 'Type what the provider charges for this model.', 'durations.required' => 'Type the lengths this model can make, for example 5,10.', 'key.required' => $moved ? 'Type the API key again when you change the provider or address.' : 'Type the API key.', 'base_url.required_if' => 'Type the API address for this provider.']);
         if (! $old && count($models) >= 60) {
@@ -142,7 +167,8 @@ class AiController extends Controller
         $models[$id] = [
             'id' => $id, 'name' => $data['name'], 'provider' => $data['provider'], 'model' => $data['model'],
             'base_url' => $data['provider'] === 'custom' ? $data['base_url'] : null,
-            'key' => empty($data['key']) ? $old['key'] : Crypt::encryptString(trim($data['key'])),
+            // Empty means: keep this model's key, or use the company key. A key never follows a model to another company.
+            'key' => empty($data['key']) ? ($moved ? null : ($old['key'] ?? null)) : Crypt::encryptString(trim($data['key'])),
             'kind' => $data['kind'], 'enabled' => $request->boolean('enabled'), 'price' => (float) ($data['price'] ?? 0), 'price_out' => (float) ($data['price_out'] ?? 0),
             'durations' => str_replace(' ', '', (string) ($data['durations'] ?? '')), 'height' => isset($data['height']) ? (int) $data['height'] : null,
             'image_field' => $data['image_field'] ?? 'image_url', 'send_aspect' => $request->boolean('send_aspect'),

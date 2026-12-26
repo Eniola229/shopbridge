@@ -146,7 +146,7 @@ if (go) go.addEventListener('click', function () {
 });
 </script>
 {{-- The shared asset pop-up. Deferred, so it runs after uploader.js and the code above. --}}
-<script src="{{ asset('js/asset-picker.js') }}" data-url="{{ route('app.assets') }}" defer></script>
+<script src="{{ asset('js/asset-picker.js') }}?v=3" data-url="{{ route('app.assets') }}" defer></script>
 <script src="{{ asset('js/pz-delight.js') }}" defer></script>
 </body>
 </html>

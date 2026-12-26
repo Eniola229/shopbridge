@@ -9,4 +9,4 @@
 <link rel="stylesheet" href="{{ asset('dashboard/css/shopbridge-theme.css') }}?v=2">
 <script type="module" crossorigin src="{{ asset('dashboard/js/app.js') }}"></script>
 <link rel="stylesheet" href="{{ asset('dashboard/css/shopbridge-app-ui.css') }}">
-<link rel="stylesheet" href="{{ asset('dashboard/css/shopbridge-notify.css') }}">
+<link rel="stylesheet" href="{{ asset('dashboard/css/shopbridge-notify.css') }}?v=4">

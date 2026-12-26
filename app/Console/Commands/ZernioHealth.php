@@ -18,7 +18,7 @@ class ZernioHealth extends Command
         if (! ZernioClient::configured()) {
             return self::SUCCESS;
         }
-        $rows = ChannelConnection::withoutGlobalScope('business')->whereIn('status', ['active', 'error'])->get()->groupBy('business_id');
+        $rows = ChannelConnection::withoutGlobalScope('business')->whereIn('status', ['active', 'error'])->where('channel', '!=', 'web')->get()->groupBy('business_id');
         foreach ($rows as $businessId => $connections) {
             $profile = DB::table('businesses')->where('id', $businessId)->value('zernio_profile_id');
             if (! $profile) {

@@ -3,6 +3,8 @@
 // Platform keys for the messaging channels. A channel can only be connected once its keys are set.
 return [
     // All messaging goes through Zernio. The meta, instagram and x keys below are unused and go once Zernio is tested.
+    // The provider's name as owners see it when they connect a channel.
+    'provider_name' => env('CHANNEL_PROVIDER_NAME') ?: 'our messaging provider',
     'zernio' => [
         'api_key' => env('ZERNIO_API_KEY'),
         'webhook_secret' => env('ZERNIO_WEBHOOK_SECRET'),

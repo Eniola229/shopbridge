@@ -23,6 +23,7 @@ class PayController extends Controller
     public function show(string $token)
     {
         $order = $this->order($token);
+        app()->setLocale($order->locale ?: 'en');
 
         return view('pay.show', [
             'order' => $order, 'items' => $order->items()->get(), 'business' => Business::findOrFail($order->business_id), 'token' => $token,
@@ -34,12 +35,13 @@ class PayController extends Controller
     public function start(Request $request, string $token)
     {
         $order = $this->order($token);
-        abort_unless($order->status === 'pending_payment' && $order->total_minor > 0, 409);
+        abort_if(\App\Services\PlanStatus::lapsed($order->business_id), 404);
+        abort_unless($order->status === 'pending_payment' && $order->amountDue() > 0, 409);
         $data = $request->validate(['connection' => ['required', 'uuid'], 'email' => ['required', 'email', 'max:190']]);
         $connection = $this->available($order)->firstWhere('id', $data['connection']) ?? abort(404);
         $payment = Payment::forceCreate([
             'business_id' => $order->business_id, 'order_id' => $order->id, 'connection_id' => $connection->id, 'provider' => $connection->provider,
-            'reference' => 'PAY-'.Str::upper(Str::random(20)), 'amount_minor' => $order->total_minor, 'currency' => $order->currency,
+            'reference' => 'PAY-'.Str::upper(Str::random(20)), 'amount_minor' => $order->amountDue(), 'currency' => $order->currency,
         ]);
         try {
             $started = $this->payments->driver($connection->provider)->start($connection, $payment, $data['email'], $order->customer?->name ?: 'Customer', route('pay.return', [$token, $payment->reference]));
@@ -51,6 +53,19 @@ class PayController extends Controller
         $payment->update(['provider_ref' => $started['ref']]);
 
         return view('app.billing.go', ['url' => $started['url']]);
+    }
+
+    public function gift(Request $request, string $token, \App\Services\Commerce\GiftCards $cards, \App\Services\OrderService $orders)
+    {
+        $order = $this->order($token);
+        abort_if(\App\Services\PlanStatus::lapsed($order->business_id), 404);
+        $data = $request->validate(['gift_card' => 'required|string|max:20']);
+        $cards->apply($order, $data['gift_card']);
+        if ($order->amountDue() === 0) {
+            $orders->move($order, 'paid', true);
+        }
+
+        return back();
     }
 
     public function return(string $token, string $reference)
@@ -90,7 +105,7 @@ class PayController extends Controller
 
     private function available(Order $order)
     {
-        if (! app(Features::class)->for('merchant_payments', $order->business_id)['enabled']) {
+        if (\App\Services\PlanStatus::lapsed($order->business_id) || ! app(Features::class)->for('merchant_payments', $order->business_id)['enabled']) {
             return collect();
         }
 

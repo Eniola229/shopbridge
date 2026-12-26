@@ -8,7 +8,7 @@ This file is cumulative: each stage adds its own section.
 | 1 Foundation | Code written. **Not yet run or signed off** (see STAGE1_CHECKLIST.md) |
 | 2 to 5, 9 | Written; see their sections |
 | 6 and 7 AI and AI Studio | Code written. **Not yet run on a real installation** (section at the end) |
-| 8, 10, 11 | Not started |
+| 10 | Part 1 written, **not yet run** (section at the end) |
 
 ---
 
@@ -552,3 +552,238 @@ their team), not for their shoppers.
   loaded at the end of `routes/web.php`. If your live `bootstrap/app.php` already loads it, remove one of the two.
   `/admin/support` has no menu link yet.
 - "Help with this page" did not appear on some pages (Business, Billing).
+
+## Dashboard pop-up notifications
+
+Admin > Notifications and email > Send a notification > tick **Show as a pop-up on the user dashboard**.
+Optionally add a picture (PNG, JPG, WebP, GIF, up to 5 MB) or a video (MP4, WebM, up to 50 MB), a link and a button text.
+Files go straight to R2, so the R2 keys and CORS rule must be set.
+
+- The notice is sent by the scheduler. On your own computer keep `php artisan schedule:work` running.
+- A user sees the newest unclosed pop-up on their next page load. Closing it or pressing the button stops it showing again.
+- Pop-ups older than 30 days are not shown. They also stay in the user's notification list.
+- Install: `php artisan migrate --force`, then `php artisan optimize:clear`.
+
+## Browser push on Windows
+
+`openssl_pkey_export(): Cannot get key` meant PHP could not find `openssl.cnf`. The app now uses `resources/openssl.cnf`.
+
+1. `php artisan shopbridge:vapid`
+2. Paste the two printed lines into `.env` (once only).
+3. `php artisan config:clear`, then restart `php artisan serve`.
+4. Open the site on `http://localhost:8000`, `http://127.0.0.1:8000` or HTTPS (other plain http addresses cannot use push).
+5. Log in as a user > Notifications > **Turn on notices in this browser** > Allow.
+6. Keep `php artisan schedule:work` running, then send a notification from admin.
+
+Nothing arrives? Check quiet hours on the user's Notifications page (default 21:00 to 08:00) and `storage/logs/laravel.log`.
+`cURL error 60` there means PHP needs a CA file: set `curl.cainfo` in `php.ini`.
+
+## Ad tracking, Google Analytics, Google Ads and SEO
+
+For Shopbridge's own site and app only, never for merchants' checkout pages. Admin > **Tracking** shows each
+service, on/off switches per event, a test button and the server delivery log.
+
+**Install**
+1. `php artisan migrate --force`
+2. `php artisan db:seed --class=RolesAndPermissionsSeeder --force` (adds `tracking.manage`; Super Admin has it already, give it to other roles in Admin > Roles)
+3. Copy the lines you need from `tracking.env.example` into `.env`
+4. `php artisan optimize:clear`, restart the queue worker (`php artisan queue:work`)
+
+**Where to get the values**
+| Service | Where |
+| --- | --- |
+| Meta | Events Manager > your dataset: ID, then Settings > Conversions API token. Test code is under Test events |
+| TikTok | Ads Manager > Events: pixel ID, Settings > Events API access token, Test events code |
+| X | Ads Manager > Events Manager: pixel ID and one event ID per event. Server sending needs Ads API access and four OAuth keys |
+| GA4 | Admin > Data streams > Web: Measurement ID, then Measurement Protocol API secrets |
+| Google Ads | Goals > Conversions: the `AW-...` ID and the label of each conversion |
+| Search Console | Add property > HTML tag: copy only the `content` value. Then submit `/sitemap.xml` |
+
+**How it works**
+- Nothing loads or is sent before the visitor accepts cookies.
+- Meta, TikTok and X get the browser and server copy with the same event ID, so they count it once.
+- Google Analytics gets one copy: the browser for actions on a page, the server for trial and payment events.
+- Google Ads is browser only. It gets a payment event the next time that user opens the app (within 7 days).
+- Renewals are sent from the server only (Meta, TikTok, X, GA4).
+- Page views and pricing/feature views are browser only.
+- X counts page views by itself; its Page view switch cannot stop that.
+- Failed server sends retry five times. Addresses with private tokens (password reset, invites, downloads, pay links) are never tracked.
+- Add these services to your Cookie Policy and Privacy Policy (Admin > Legal pages).
+
+**Test:** open the site in a private window, press Accept all, then check each service's test or realtime view.
+Turn ad blockers off.
+
+**SEO added:** `/robots.txt` with the sitemap address (delete the old `public/robots.txt`), legal pages in the sitemap,
+robots and locale meta tags, Search Console verification.
+
+## Stage 10, part 1: order tracking and return requests
+
+- Public page `/track/{business id}` (link shown on Returns in the dashboard). Customer enters order reference plus email or phone.
+- Customers can ask for a return or refund on paid orders. Approving does **not** move money; refund from the order page.
+- Plan features `order_tracking` and `returns`, on for existing plans. Database: `return_requests`.
+- Install: `php artisan migrate --force && php artisan db:seed --class=FeatureSeeder --force && php artisan optimize:clear`
+- Test: find a paid order; try a wrong email; send a request twice (one is kept); approve it; switch each feature off in admin.
+- Limits: no email alerts for requests yet; not yet run; no automated tests.
+
+## Stage 10, part 2: QR and website ordering
+
+- Dashboard > QR ordering: turn it on (off by default), get the link and QR code (optional table number), and a website button snippet.
+- Public page `/shop/{business id}` creates a normal order, then opens the payment page if the plan includes merchant payments.
+- Plan feature `qr_ordering`. Database: `businesses.web_ordering`. Install commands are the same as part 1.
+- Abuse limits: 5 submissions a minute per visitor, 30 unpaid web orders an hour per shop. Unpaid orders hold stock until cancelled.
+- Test: order with the toggle off (404) and on; a product with options; pay; switch the feature off in admin.
+- Not included: AI chat assistant in the website widget, discount codes, product pictures. Not yet run; no automated tests.
+
+## Stage 10, part 3: waitlists
+
+- Sold-out products on the order page offer "Email me when it is back", using the existing `stock_alerts` list and Back in stock automation.
+- Shown only when QR ordering is on, the Back in stock automation is enabled and the plan includes automation. No migration.
+- Test: set a product's stock to 0, sign up, restock, run the scheduler and queue worker. Not yet run.
+
+## Stage 10, part 4: affiliates
+
+- Dashboard > Affiliates: tie a person to an existing discount code with a commission percent. Payouts are recorded, not sent.
+- Chat: if the customer types an affiliate's code, the order the assistant creates uses it. The order page has a code box.
+- Commission: goods only (no delivery or tax) on paid orders in the shop currency. A refund after payout shows as a negative balance.
+- Plan feature `affiliates`. Database: `affiliates`. Run the same install commands as part 1.
+- Test: order by chat with the code, with an expired code, and without; mark paid; refund. Not yet run; no automated tests.
+
+## Stage 10, part 5: automatic store pages
+
+- Every business has a store page with product pictures, description, contact details and policies. This replaces "off by default" in part 2; the owner can turn it off under QR ordering.
+- Ordering on the page needs the `qr_ordering` plan feature; the page itself does not.
+- Channels: the WhatsApp, Instagram and Messenger connect pop-ups show the store link with a Copy button.
+- Install: `php artisan migrate --force && php artisan optimize:clear`. Not yet run.
+
+## Stage 10, part 6: custom domains (PXXL custom hostnames)
+
+- Dashboard > Domain: a merchant adds their domain, sees the DNS records, presses Check DNS. Their store, tracking and payment pages then work on it.
+- Plan feature `custom_domain` (starting catalogue: Plan 3 only; change in admin). One domain per store.
+- Set in PXXL variables: `PXXL_API_KEY` (scope `domains`) and `PXXL_PROJECT_ID` (the web project). `APP_URL` must be your main domain.
+- PXXL Pro allows 1,000 hostnames per project.
+- Install: `php artisan migrate --force && php artisan optimize:clear`
+- Test with a spare subdomain: add, create records, Check DNS, open it, place and pay an order, confirm `/login` is 404 there, remove it.
+- Limits: not yet run; no admin list of domains; deleting a business does not remove its hostname at PXXL.
+
+## Stage 10, part 7: insights
+
+- Dashboard > Insights: units sold this and last month, a simple next-month estimate and restock or promotion suggestions, from paid orders.
+- Plan feature `insights`. No AI calls. Competitor monitoring and outside trends are not included.
+
+## Stage 10, part 8: store subdomains
+
+- Set `STORE_DOMAIN` and add the wildcard `*.STORE_DOMAIN` in PXXL. Stores then open at `name.STORE_DOMAIN`; owners can rename under QR ordering.
+- Without `STORE_DOMAIN` the `/shop/{id}` links are used. A live custom domain takes priority. Not yet run.
+
+## Stage 10, part 9: expired plans and gift cards
+
+- When a plan has expired, the store page, subdomain, custom domain, order tracking and payments stop. Data is kept; they return on renewal.
+- Gift cards: created by the owner (money taken separately), used on the store page only when they cover the whole order. Plan feature `gift_cards`. Not yet run.
+
+## Remaining features, step 1: gift cards, wholesale, subscription products, footer
+
+### What was built
+- **Gift cards** (Dashboard > Gift cards): a card can now cover part of an order, with the rest paid online. Customers can enter a code on the store page or on a payment link (so chat orders work too). Cards can be emailed, given a message and an expiry date. Customers can buy cards on the store page (off until you turn it on); the card is emailed only after payment. Money goes back to the card when an order is cancelled or refunded, or stays unpaid for 48 hours.
+- **Wholesale** (Dashboard > Wholesale): a lower unit price from a minimum quantity, per product. "Approved only" prices apply to orders you make and chat orders from approved customers, never to the public store page (anyone can type someone else's email there).
+- **Subscription products** (Dashboard > Subscription products): weekly or monthly. Customers subscribe on the store page; the subscription starts when the first order is paid. Each cycle makes an order and emails a payment link. **No card is stored or charged automatically.** An unpaid order is cancelled when the next one is due; after 3 unpaid orders the subscription stops. Every email has a cancel link.
+- **Marketing footer:** sign-up banner, four steps, five link columns, channels, payment providers and business types.
+
+### Plan gating
+| Feature key | Gates |
+|---|---|
+| `gift_cards` (existing) | creating, selling and using cards |
+| `wholesale` (new) | saving prices, approving buyers, applying the price, the assistant quoting it |
+| `product_subscriptions` (new) | marking products, subscribing, renewals (they wait while off) |
+
+Selling cards online and subscriptions also need `qr_ordering` and `merchant_payments`. Expired plans are blocked. Cancelling a subscription and removing an approved buyer always work. The new features are on for all existing plans, like your other commerce features; switch them off per plan in Admin > Features.
+
+### Database
+`2027_01_10_000001_stage_a_gift_wholesale_subscriptions`: new table `product_subscriptions`; new columns on `gift_cards`, `orders`, `products`, `customers`, `businesses`.
+
+### Install
+Back up the database, copy the files, then:
+
+    php artisan migrate --force
+    php artisan optimize:clear
+    php artisan queue:restart
+
+The scheduler must be running (`shopbridge:shop-tasks`, hourly) and the queue worker sends the emails. No new environment variables or packages.
+
+### Test
+1. Make a gift card smaller than an order, use it on the store page, pay the rest, then cancel an order and check the balance.
+2. Turn on online card sales, buy one, and confirm the email arrives only after payment.
+3. Set a wholesale price, order below and above the minimum, then with "Approved only" from chat.
+4. Mark a product as a weekly subscription, subscribe and pay, then set `next_order_at` to the past and run `php artisan shopbridge:shop-tasks`.
+5. Switch each feature off in Admin > Features and repeat.
+
+### Known limits
+- Not run yet: only PHP syntax checks were possible. There are no automated tests.
+- A gift card sale counts as sales, and so does the order later paid with the card, so dashboard sales totals include both.
+- Discount codes apply on top of wholesale prices.
+- Commission for affiliates counts the full order, including any part paid by gift card.
+
+### Next: step 2
+Competitor and trend monitoring (needs a data source chosen).
+
+## Remaining features, step 2a: multiple locations
+
+Dashboard > Locations. Add shops, warehouses or branches, move stock between them, and choose which one fills an order.
+
+- A product's stock number is still the total. The main location holds whatever is not placed elsewhere, so nothing needs moving after the update, and stock typed on a product goes to the main location.
+- A new order takes one active location that can fill all of it (the customer's country first, then main). If none can, it takes from main, then the others. Cancelling returns stock to where it came from.
+- Lowering a product's stock number takes from main first, then trims other locations.
+- The AI assistant sees stock per location, so it can answer pickup questions.
+- Plan feature `multi_location` (quota = number of locations, main included). On with no limit for existing plans; change it in Admin > Features.
+- Store-page customers do not choose a location, and delivery fees do not vary by location.
+
+Install: back up, copy the files, then `php artisan migrate --force && php artisan optimize:clear && php artisan queue:restart`.
+
+Test: add a second location; move 3 units there; order more than main holds; cancel it and check both numbers return; change an order's location; remove the location and check the total is unchanged.
+
+Not run on a real installation: only PHP syntax checks and a test of the splitting arithmetic.
+
+## Remaining features, step 2b: languages and currencies
+
+Dashboard > Languages and currencies.
+
+- **Currencies:** pick extra selling currencies. Prices convert at the daily rate or your own rate, and each product or option can have a fixed price. The order keeps its rate. Discounts, delivery fees and wholesale prices convert too.
+- **Languages:** French, Spanish, Portuguese, Arabic (right to left) and Swahili on the store and payment pages, with your own product and shop translations. "Translate empty languages with AI" needs the `translation` plan feature (100 a day).
+- Store link options: `?lang=fr&currency=GHS`. The owner can also choose a currency when creating an order.
+- Sales figures in the business manager and affiliate commission are converted back to the shop currency.
+- Plan features `multi_currency` and `multi_language` (quota = extra ones), on with no limit for existing plans.
+
+**Limits:** gift cards and subscription products work in the shop currency only. The AI assistant replies in the customer's language but quotes and orders in the shop currency. Emails, order tracking, most error messages and delivery zone names are not translated. Your payment provider must accept the currency. Have a speaker check the built-in translations.
+
+Install: back up, copy the files, then `php artisan migrate --force && php artisan optimize:clear && php artisan queue:restart`. The scheduler must be fetching rates.
+
+Test: add a currency and a language, set one fixed price, order from the store page with a discount and delivery, pay, then check the order, business manager and affiliate figures.
+
+Not run on a real installation.
+
+## Remaining features, step 2c: website AI chat assistant
+
+Dashboard > QR and website > AI chat assistant. Turn it on, set a greeting and paste the script on your website. It also appears on your store page.
+
+- Chats arrive in the Inbox as "Website". The sales assistant answers, takes orders and sends payment links within your permissions; you can take over.
+- Needs the queue worker, the AI assistant switched on and the `ai_sales_agent` plan feature. Each new chat thread uses one AI conversation a month.
+- Plan feature `web_chat`, on for existing plans. It does not count towards your connected channels.
+- Abuse limits: 3 new chats an hour per visitor address, 100 new chats a day per shop, 8 messages a minute and 100 a day per chat.
+- The browser checks for replies every 4 seconds. Text only; orders use the shop currency. A visitor who clears their browser starts a new chat.
+- Marketing automations skip website chats and use email.
+
+Install: back up, copy the files (including `public/js/chat-button.js`), then `php artisan migrate --force && php artisan optimize:clear && php artisan queue:restart`.
+
+Test: paste the script on a page on another domain, ask about a product, order it, open the payment link, take over in the Inbox, then turn chat off (the button's window shows not found).
+
+Not run on a real installation.
+
+## Gemini only, new plans, more translated pages
+
+1. In Admin > AI, paste your paid Gemini key under **AI company keys** and save. The Gemini models are added and assigned.
+2. `php artisan db:seed --class=PlanRepriceSeeder --force` (replaces the four standard plans; run once)
+3. Set the platform monthly spending cap (video stays closed without it), then test a chat, a voice note, a picture and a video.
+
+To add another company later, save its key in the same card, add its models, and pick them per feature.
+
+Google Flow has no API, so video uses the Gemini API (`gemini-omni-1.1-flash`). Videos are one scene, up to 10 seconds, 9:16 or 16:9, with Gemini's own sound.
+Not run against Google or PHP yet.

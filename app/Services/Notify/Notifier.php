@@ -30,10 +30,10 @@ class Notifier
         return $from === $to ? false : ($from < $to ? $hour >= $from && $hour < $to : $hour >= $from || $hour < $to);
     }
 
-    public function send(User $u, string $type, string $title, string $body, ?string $url = null, bool $email = false, ?string $broadcast = null): void
+    public function send(User $u, string $type, string $title, string $body, ?string $url = null, bool $email = false, ?string $broadcast = null, bool $popup = false): void
     {
         DB::table('app_notifications')->insert(['id' => (string) Str::orderedUuid(), 'user_id' => $u->id, 'type' => $type, 'title' => Str::limit($title, 117), 'body' => Str::limit($body, 297),
-            'url' => $url, 'broadcast_id' => $broadcast, 'created_at' => now(), 'updated_at' => now()]);
+            'url' => $url, 'broadcast_id' => $broadcast, 'popup' => $popup, 'created_at' => now(), 'updated_at' => now()]);
         $p = self::prefs($u);
         if ($p['push'] && ! self::quiet($u)) {
             rescue(fn () => $this->push->ping($u->id));

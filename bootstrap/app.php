@@ -12,10 +12,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php', commands: __DIR__.'/../routes/console.php', health: '/up')
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
+        // Set by the ad and analytics scripts, so they are not encrypted by us.
+        $middleware->encryptCookies(except: ['_fbp', '_fbc', '_ttp', '_ga']);
         // Added by email tools after signing; they must not break a signed link.
         \Illuminate\Routing\Middleware\ValidateSignature::except(['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']);
         $middleware->alias(['admin.access' => AdminAccess::class, 'not.suspended' => EnsureNotSuspended::class]);
         $middleware->append(SecurityHeaders::class);
+        $middleware->append(\App\Http\Middleware\CustomDomain::class);
         $middleware->append(UseAdminSessionCookie::class);
         $middleware->appendToGroup('web', \App\Http\Middleware\ReadOnlyImpersonation::class);
         $middleware->validateCsrfTokens(except: ['webhooks/*', 'unsubscribe/*']);

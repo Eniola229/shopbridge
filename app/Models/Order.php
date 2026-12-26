@@ -23,6 +23,12 @@ class Order extends Model
 
     protected $guarded = ['id', 'business_id'];
 
+    /** What is still to be paid after any gift card. */
+    public function amountDue(): int
+    {
+        return max(0, (int) $this->total_minor - (int) $this->gift_minor);
+    }
+
     public function customer()
     {
         return $this->belongsTo(Customer::class);

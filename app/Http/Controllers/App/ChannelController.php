@@ -131,7 +131,7 @@ class ChannelController extends Controller
         Cache::forget('channels:live');
         AuditLogger::log('channel.disconnected', null, [], ['channel' => $connection->channel]);
 
-        return $this->back()->with('status', Channels::NAMES[$connection->channel].' disconnected. Past conversations are kept.');
+        return $this->back()->with('status', Channels::name($connection->channel).' disconnected. Past conversations are kept.');
     }
 
     private function back()

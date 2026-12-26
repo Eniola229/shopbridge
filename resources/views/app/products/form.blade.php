@@ -10,6 +10,8 @@
 @endphp
 @if ($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 
+@if ($product->exists && $product->type === 'digital')<p><a class="btn btn-outline-primary" href="{{ route('app.files.index', $product) }}">Add or change download files</a></p>@endif
+
 <ol class="pz-stepper" id="wz-progress" aria-label="Steps">
   @foreach ($names as $i => $n)<li><a href="#" data-go="{{ $i }}"><span class="dot">{{ $i + 1 }}</span><span>{{ $n }}</span></a></li>@endforeach
 </ol>

@@ -148,6 +148,7 @@ class Subscriptions
             ]);
             if ($status === 'trialing') {
                 User::whereKey($sub->user_id)->whereNull('trial_used_at')->update(['trial_used_at' => now()]);
+                \App\Services\Tracking\Tracking::event('trial_started', User::find($sub->user_id), [], 'trial-'.$sub->id);
             }
             in_array($status, Subscription::LIVE, true) ? $this->give($sub) : $this->take($sub);
             $this->coupon($sub);

@@ -42,13 +42,17 @@ class PaymentService
             }
             $order = Order::withoutGlobalScopes()->whereKey($locked->order_id)->lockForUpdate()->firstOrFail();
             // Money that does not match, or arrives for a changed or cancelled order, is held for the seller to look at.
-            $good = $order->status === 'pending_payment' && $result['currency'] === $order->currency && $result['amount_minor'] >= (int) $order->total_minor;
+            $good = $order->status === 'pending_payment' && $result['currency'] === $order->currency && $result['amount_minor'] >= $order->amountDue();
             $locked->update(['status' => $good ? 'paid' : 'review', 'paid_at' => now()]);
 
             return $good ? $order : null;
         });
         $payment->refresh();
         if ($order) {
+            // Paid in full through an older payment link: the gift card money goes back.
+            if ($order->gift_minor && $result['amount_minor'] >= (int) $order->total_minor) {
+                app(\App\Services\Commerce\GiftCards::class)->release($order);
+            }
             $this->orders->move($order, 'paid', true);
         }
 

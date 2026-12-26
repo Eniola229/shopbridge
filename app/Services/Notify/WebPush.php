@@ -36,8 +36,12 @@ class WebPush
     /** @return array{public: string, private: string} a new VAPID key pair */
     public static function keys(): array
     {
-        $key = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
-        openssl_pkey_export($key, $pem);
+        // Windows PHP (XAMPP, Laragon and others) often cannot find openssl.cnf, so we bring our own small one.
+        $options = ['config' => resource_path('openssl.cnf')];
+        $key = openssl_pkey_new($options + ['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+        if ($key === false || ! openssl_pkey_export($key, $pem, null, $options)) {
+            throw new \RuntimeException('PHP could not make the key pair: '.(openssl_error_string() ?: 'check that the openssl extension is on.'));
+        }
         $ec = openssl_pkey_get_details($key)['ec'];
 
         return ['public' => self::b64("\x04".str_pad($ec['x'], 32, "\0", STR_PAD_LEFT).str_pad($ec['y'], 32, "\0", STR_PAD_LEFT)), 'private' => base64_encode($pem)];

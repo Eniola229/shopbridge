@@ -35,6 +35,7 @@ class MediaPipeline
     {
         return match ($provider) {
             'fal' => app(FalDriver::class),
+            'google' => app(GeminiDriver::class),
             default => throw new RuntimeException('That provider cannot make pictures or video yet.'),
         };
     }
@@ -84,7 +85,7 @@ class MediaPipeline
         if (! $model || ! Models::usable($model)) {
             return $this->fail($m, 'The AI model was removed or switched off.');
         }
-        $key = Crypt::decryptString($model['key']);
+        $key = (string) Models::key($model);
         if ($m->status === 'queued') {
             // Claim it, so two workers cannot pay for the same job.
             if (! $this->claim($m, 'queued', 'submitting')) {
@@ -110,6 +111,8 @@ class MediaPipeline
             $result = $this->driver($model['provider'])->check($key, $m->remote);
         } catch (\Illuminate\Http\Client\ConnectionException) {
             $result = ['state' => 'pending'];
+        } catch (RuntimeException $e) {
+            $result = ['state' => 'failed', 'error' => $e->getMessage()];
         }
         if ($result['state'] === 'pending') {
             $m->increment('polls');
@@ -123,7 +126,7 @@ class MediaPipeline
             return null;
         }
         try {
-            $this->save($m, $model, $result['url']);
+            $this->save($m, $model, $result['url'], $result['bytes'] ?? null);
         } catch (\Throwable $e) {
             report($e);
 
@@ -156,8 +159,9 @@ class MediaPipeline
     }
 
     /** Copies the provider's file into our own storage; its address is temporary. */
-    private function save(AiMedia $m, array $model, string $url): void
+    private function save(AiMedia $m, array $model, ?string $url, ?string $bytes = null): void
     {
+        if ($bytes === null) {
         $host = (string) parse_url($url, PHP_URL_HOST);
         if (parse_url($url, PHP_URL_SCHEME) !== 'https' || ! preg_match('/(^|\.)(fal\.media|fal\.run|fal\.ai)$|^storage\.googleapis\.com$/', $host)) {
             throw new RuntimeException('The file came from an unexpected address.');
@@ -171,6 +175,7 @@ class MediaPipeline
             throw new RuntimeException('The file could not be downloaded.');
         }
         $bytes = $r->body();
+        }
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
         if (! isset(self::TYPES[$mime])) {
             throw new RuntimeException('The provider sent a type of file that is not accepted.');

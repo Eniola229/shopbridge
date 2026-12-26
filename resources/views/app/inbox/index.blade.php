@@ -16,18 +16,25 @@
   <p class="alert alert-warning m-2" id="ib-offline" role="status" hidden>Connection lost. Trying again.</p>
   <div class="ib">
     <section class="ib-list" aria-label="Conversations">
-      <div class="p-2 border-bottom">
-        <input class="form-control mb-2" id="ib-search" placeholder="Search" aria-label="Search conversations">
+      <div class="ib-top">
+        <h2>Messages</h2>
+        <input class="form-control mb-2" id="ib-search" placeholder="Search messages" aria-label="Search conversations">
         <select class="form-select" id="ib-filter" aria-label="Filter"><option value="all">All conversations</option><option value="unread">Unread</option><option value="mine">Assigned to me</option><option value="unassigned">Unassigned</option></select>
+        <div class="ib-channels" id="ib-channels" role="group" aria-label="Filter by channel">
+          @foreach (['' => 'All', 'whatsapp' => 'WhatsApp', 'instagram' => 'Instagram', 'messenger' => 'Messenger', 'x' => 'X', 'web' => 'Website'] as $key => $label)<button type="button" data-channel="{{ $key }}" aria-pressed="{{ $key === '' ? 'true' : 'false' }}">{{ $label }}</button>@endforeach
+        </div>
       </div>
+      <div class="ib-scrolllist">
       <div id="ib-rows"></div>
       <button type="button" class="btn btn-link w-100" id="ib-more" hidden>Show more</button>
+      </div>
     </section>
     <section class="ib-thread" aria-label="Conversation">
       <p class="m-auto text-body-secondary" id="ib-empty">Choose a conversation.</p>
       <div id="ib-open" hidden>
-        <header class="p-2 border-bottom d-flex gap-2 align-items-center">
+        <header class="ib-head">
           <button type="button" class="btn btn-sm btn-outline-secondary ib-back" id="ib-back">Back</button>
+          <span class="ib-av" id="ib-avatar" aria-hidden="true"></span>
           <div class="flex-grow-1"><strong id="ib-name"></strong><div class="small text-body-secondary" id="ib-sub"></div></div>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="ib-details" aria-expanded="false" aria-controls="ib-side">Details</button>
         </header>
@@ -44,16 +51,16 @@
           <p class="small text-body-secondary mb-2">WhatsApp may charge for template messages.</p>
           <button type="button" class="btn btn-primary btn-sm" id="ib-tpl-send" disabled>Send template</button>
         </div>
-        <form id="ib-form" class="p-2 border-top">
+        <form id="ib-form" class="ib-compose">
           <p class="small text-danger mb-1" id="ib-error" role="alert"></p>
           <div id="ib-attached" class="small mb-1" hidden><span></span> <button type="button" class="btn btn-sm btn-link">Remove</button></div>
-          <textarea class="form-control mb-2" id="ib-text" rows="2" placeholder="Write a reply" aria-label="Reply"></textarea>
-          <div class="d-flex gap-2 align-items-start flex-wrap">
-            @if ($storageReady)<div><input type="file" class="form-control" id="ib-file" data-library="chat" accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf" aria-label="Attach a file"></div>@endif
-            <button type="button" class="btn btn-outline-secondary" id="ib-emoji" aria-expanded="false">Emoji</button>
-            <button class="btn btn-primary ms-auto" id="ib-send">Send</button>
+          <div id="ib-emojis" class="mb-2" hidden></div>
+          <div class="ib-pill">
+            @if ($storageReady)<label class="st-btn ib-icon" tabindex="0" title="Attach a file" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.6 8.6a5 5 0 0 1-7-7l9-9a3.3 3.3 0 0 1 4.700 4.700l-9 9a1.7 1.7 0 0 1-2.400-2.400L15 7"/></svg><input type="file" class="visually-hidden" id="ib-file" data-library="chat" accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf" aria-label="Attach a file"></label>@endif
+            <button type="button" class="ib-icon" id="ib-emoji" aria-expanded="false" aria-label="Emoji" title="Emoji"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.500 14.500a4.500 4.500 0 0 0 7 0M9 9.500h.01M15 9.500h.01"/></svg></button>
+            <textarea id="ib-text" rows="1" placeholder="Start a message" aria-label="Reply"></textarea>
+            <button class="ib-icon" id="ib-send" aria-label="Send" title="Send"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20.500 22 12 3 3.500v6.600L15 12 3 13.900z"/></svg></button>
           </div>
-          <div id="ib-emojis" class="mt-2" hidden></div>
         </form>
         @endif
       </div>
@@ -97,33 +104,7 @@
 </div>
 @endsection
 @push('scripts')
-<style>
-  .ib{display:flex;height:calc(100vh - 240px);min-height:460px}
-  .ib [hidden]{display:none!important}
-  .ib-list{width:300px;border-right:1px solid var(--bs-border-color,#e4e7ee);overflow-y:auto;flex-shrink:0}
-  .ib-thread{flex:1;display:flex;flex-direction:column;min-width:0}
-  #ib-open{display:flex;flex-direction:column;height:100%;min-height:0}
-  #ib-scroll{flex:1;overflow-y:auto;padding:.75rem}
-  .ib-side{width:300px;border-left:1px solid var(--bs-border-color,#e4e7ee);overflow-y:auto;flex-shrink:0}
-  .ib-row{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--bs-border-color,#e4e7ee);background:none;padding:.6rem .75rem;color:inherit}
-  .ib-row.active{background:rgba(255,107,91,.14)}
-  .ib-msg{max-width:78%;margin:0 0 .6rem;padding:.5rem .75rem;border-radius:14px;border:1px solid var(--bs-border-color,#e4e7ee);white-space:pre-wrap;overflow-wrap:anywhere}
-  .ib-msg.out{margin-left:auto;background:rgba(255,107,91,.14)}
-  .ib-msg.system{margin-inline:auto;border-style:dashed;text-align:center;font-size:.85rem}
-  .ib-msg img,.ib-msg video{display:block;max-width:100%;max-height:260px;border-radius:8px}
-  .ib-meta{font-size:.72rem;opacity:.75;margin-top:.2rem}
-  #ib-emojis button{border:0;background:none;font-size:1.25rem;padding:.15rem .3rem}
-  .ib-back{display:none}
-  @media (max-width:991px){
-    .ib{position:relative}
-    .ib-list{width:100%}
-    .ib-thread{display:none}
-    .ib.open .ib-list{display:none}
-    .ib.open .ib-thread{display:flex}
-    .ib-side{position:absolute;inset:56px 0 0 0;width:auto;background:var(--bs-body-bg,#fff);z-index:5}
-    .ib-back{display:inline-block}
-  }
-</style>
+<link rel="stylesheet" href="{{ asset('css/inbox.css') }}?v=1">
 <script src="{{ asset('js/uploader.js') }}"></script>
-<script src="{{ asset('js/inbox.js') }}?v=3"></script>
+<script src="{{ asset('js/inbox.js') }}?v=4"></script>
 @endpush

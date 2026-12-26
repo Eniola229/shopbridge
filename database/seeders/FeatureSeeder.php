@@ -17,8 +17,8 @@ class FeatureSeeder extends Seeder
             DB::table('features')->insertOrIgnore(['key' => $key, 'name' => $name, 'area' => $area, 'unit' => $unit, 'sort' => ++$sort]);
         }
         foreach (Plan::all() as $plan) {
-            // The three starter plans get starting values; plans you made yourself start with everything off.
-            $column = preg_match('/^plan-([123])$/', $plan->slug, $m) ? 2 + (int) $m[1] : null;
+            // The four starter plans get starting values; plans you made yourself start with everything off.
+            $column = preg_match('/^plan-([1-4])$/', $plan->slug, $m) ? 2 + (int) $m[1] : null;
             foreach ($catalogue as $key => $row) {
                 $value = $column === null ? false : $row[$column];
                 if ($value !== false && isset($plan->limits[$key])) {

@@ -1,6 +1,9 @@
 <?php
 
 return [
+    // Stores are served at {name}.this-domain. Empty: stores use /shop/{id} links.
+    'store_domain' => env('STORE_DOMAIN'),
+
     'name' => env('APP_NAME', 'Shopbridge'),
     'scheme' => env('APP_SCHEME', 'https'),
     'currency' => env('DEFAULT_CURRENCY', 'USD'),

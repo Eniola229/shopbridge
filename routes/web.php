@@ -14,6 +14,22 @@ Route::post('/webhooks/meta', [\App\Http\Controllers\MetaWebhookController::clas
 Route::post('/webhooks/zernio', \App\Http\Controllers\ZernioWebhookController::class)->name('webhooks.zernio');
 Route::post('/webhooks/bachs/platform', \App\Http\Controllers\BachsWebhookController::class)->name('webhooks.bachs');
 Route::post('/webhooks/{provider}/{connection}', [\App\Http\Controllers\PayController::class, 'webhook'])->whereIn('provider', ['paystack', 'stripe', 'flutterwave', 'bachs'])->whereUuid('connection')->name('webhooks.merchant');
+Route::get('/track/{business}', [\App\Http\Controllers\TrackController::class, 'show'])->whereUuid('business')->middleware('throttle:30,1')->name('track.show');
+Route::post('/track/{business}', [\App\Http\Controllers\TrackController::class, 'find'])->whereUuid('business')->middleware('throttle:10,1')->name('track.find');
+Route::post('/track/{business}/request', [\App\Http\Controllers\TrackController::class, 'request'])->whereUuid('business')->middleware('throttle:5,1')->name('track.request');
+Route::get('/shop/{business}', [\App\Http\Controllers\ShopController::class, 'show'])->whereUuid('business')->middleware('throttle:30,1')->name('shop.show');
+Route::post('/shop/{business}', [\App\Http\Controllers\ShopController::class, 'order'])->whereUuid('business')->middleware('throttle:5,1')->name('shop.order');
+Route::post('/shop/{business}/waitlist', [\App\Http\Controllers\ShopController::class, 'wait'])->whereUuid('business')->middleware('throttle:5,1')->name('shop.wait');
+Route::post('/shop/{business}/gift-card', [\App\Http\Controllers\ShopController::class, 'buyCard'])->whereUuid('business')->middleware('throttle:5,1')->name('shop.giftcard');
+Route::post('/shop/{business}/subscribe', [\App\Http\Controllers\ShopController::class, 'subscribe'])->whereUuid('business')->middleware('throttle:5,1')->name('shop.subscribe');
+Route::match(['get', 'post'], '/shop/{business}/subscription/{subscription}', [\App\Http\Controllers\ShopController::class, 'cancelSubscription'])->whereUuid(['business', 'subscription'])->middleware(['signed', 'throttle:20,1'])->name('subscription.cancel');
+// The website chat: no session or cookies, because it runs in a frame on other sites.
+Route::withoutMiddleware('web')->whereUuid('business')->group(function () {
+    Route::get('/chat/{business}', [\App\Http\Controllers\WebChatController::class, 'frame'])->middleware('throttle:60,1,chatframe')->name('chat.frame');
+    Route::get('/chat/{business}/messages', [\App\Http\Controllers\WebChatController::class, 'messages'])->middleware('throttle:60,1,chatpoll')->name('chat.messages');
+    Route::post('/chat/{business}/messages', [\App\Http\Controllers\WebChatController::class, 'send'])->middleware('throttle:20,1,chatsend');
+});
+Route::post('/pay/{token}/gift', [\App\Http\Controllers\PayController::class, 'gift'])->middleware('throttle:5,1')->name('pay.gift');
 Route::get('/pay/{token}', [\App\Http\Controllers\PayController::class, 'show'])->middleware('throttle:30,1')->name('pay.show');
 Route::post('/pay/{token}', [\App\Http\Controllers\PayController::class, 'start'])->middleware('throttle:10,1')->name('pay.start');
 Route::get('/pay/{token}/return/{reference}', [\App\Http\Controllers\PayController::class, 'return'])->middleware('throttle:30,1')->name('pay.return');
@@ -95,6 +111,7 @@ $admin->group(function () {
         Route::post('/features/{feature}/status', [Admin\FeatureController::class, 'status'])->name('features.status');
         Route::post('/users/{customer}/features', [Admin\FeatureController::class, 'override'])->name('customers.features');
         Route::get('/ai', [Admin\AiController::class, 'index'])->name('ai.index');
+        Route::put('/ai/provider-key', [Admin\AiController::class, 'providerKey'])->middleware('throttle:20,1')->name('ai.provider-key');
         Route::post('/ai/models', [Admin\AiController::class, 'store'])->name('ai.models.store');
         Route::put('/ai/models/{model}', [Admin\AiController::class, 'update'])->name('ai.models.update');
         Route::post('/ai/models/{model}/{action}', [Admin\AiController::class, 'action'])->whereIn('action', ['test', 'default', 'delete'])->middleware('throttle:20,1')->name('ai.models.action');
@@ -125,8 +142,15 @@ $admin->group(function () {
         Route::delete('/newsletters/{newsletter}', [Admin\NewsletterController::class, 'destroy'])->whereUuid('newsletter')->name('newsletters.destroy');
         Route::get('/notices', [Admin\NoticeController::class, 'index'])->name('notices.index');
         Route::post('/notices', [Admin\NoticeController::class, 'broadcast'])->name('notices.broadcast');
+        Route::post('/notices/media/presign', [Admin\NoticeController::class, 'presign'])->middleware('throttle:30,1')->name('notices.presign');
+        Route::post('/notices/media/complete', [Admin\NoticeController::class, 'complete'])->middleware('throttle:30,1')->name('notices.complete');
+        Route::put('/notices/{notice}', [Admin\NoticeController::class, 'update'])->whereUuid('notice')->name('notices.update');
+        Route::delete('/notices/{notice}', [Admin\NoticeController::class, 'destroy'])->whereUuid('notice')->name('notices.destroy');
         Route::put('/notices/triggers/{trigger}', [Admin\NoticeController::class, 'trigger'])->whereUuid('trigger')->name('notices.trigger');
         Route::put('/notices/emails/{key}', [Admin\NoticeController::class, 'email'])->middleware('throttle:20,1')->name('notices.email');
+        Route::get('/tracking', [Admin\TrackingController::class, 'index'])->name('tracking.index');
+        Route::put('/tracking', [Admin\TrackingController::class, 'update'])->name('tracking.update');
+        Route::post('/tracking/{service}/test', [Admin\TrackingController::class, 'test'])->middleware('throttle:6,1')->name('tracking.test');
         Route::get('/media', [Admin\MediaController::class, 'index'])->name('media.index');
         Route::post('/media/presign', [Admin\MediaController::class, 'presign'])->name('media.presign');
         Route::post('/media/complete', [Admin\MediaController::class, 'complete'])->name('media.complete');
@@ -221,6 +245,10 @@ Route::middleware(['auth:web', 'not.suspended'])->group(function () {
 
         Route::get('/products-export', [App\ProductController::class, 'export'])->name('products.export');
         Route::post('/products-import', [App\ProductController::class, 'import'])->name('products.import')->middleware(\App\Http\Middleware\RequireFeature::class.':import_export');
+        Route::get('/businesses', [App\BusinessController::class, 'index'])->name('business.index');
+        Route::get('/businesses/create', [App\BusinessController::class, 'create'])->name('business.create');
+        Route::post('/businesses', [App\BusinessController::class, 'store'])->middleware('throttle:10,1')->name('business.store');
+        Route::post('/businesses/{business}/open', [App\BusinessController::class, 'open'])->whereUuid('business')->name('business.open');
         Route::get('/business', [App\BusinessController::class, 'edit'])->name('business.edit');
         Route::put('/business', [App\BusinessController::class, 'update'])->name('business.update');
         Route::resource('products', App\ProductController::class)->except('show');
@@ -254,6 +282,43 @@ Route::middleware(['auth:web', 'not.suspended'])->group(function () {
         Route::post('/availability-check', [App\AvailabilityCheckController::class, 'store'])->middleware('throttle:10,1')->name('availability.store');
 
         Route::post('/orders/{order}/paylink', [App\OrderController::class, 'paylink'])->middleware(\App\Http\Middleware\RequireFeature::class.':merchant_payments')->name('orders.paylink');
+        Route::post('/ordering/name', [App\ShopLinkController::class, 'rename'])->middleware('throttle:6,1')->name('shop.rename');
+        Route::get('/gift-cards', [App\GiftCardController::class, 'index'])->name('giftcards.index');
+        Route::post('/gift-cards', [App\GiftCardController::class, 'store'])->middleware(\App\Http\Middleware\RequireFeature::class.':gift_cards')->name('giftcards.store');
+        Route::post('/gift-cards/{card}', [App\GiftCardController::class, 'toggle'])->whereUuid('card')->middleware(\App\Http\Middleware\RequireFeature::class.':gift_cards')->name('giftcards.toggle');
+        Route::post('/gift-card-sales', [App\GiftCardController::class, 'sales'])->middleware(\App\Http\Middleware\RequireFeature::class.':gift_cards')->name('giftcards.sales');
+        Route::post('/website-chat', [App\WebChatSettingsController::class, 'update'])->name('webchat.update');
+        Route::get('/selling', [App\SellingController::class, 'index'])->name('selling.index');
+        Route::put('/selling', [App\SellingController::class, 'update'])->name('selling.update');
+        Route::get('/selling/products/{product}', [App\SellingController::class, 'product'])->name('selling.product');
+        Route::put('/selling/products/{product}', [App\SellingController::class, 'saveProduct'])->name('selling.save');
+        Route::post('/selling/products/{product}/translate', [App\SellingController::class, 'translate'])->middleware('throttle:10,1')->name('selling.translate');
+        Route::get('/locations', [App\LocationController::class, 'index'])->name('locations.index');
+        // Removing and moving back stay open without the plan; the service blocks adding and moving in.
+        Route::post('/locations', [App\LocationController::class, 'store'])->name('locations.store');
+        Route::put('/locations/{location}', [App\LocationController::class, 'update'])->whereUuid('location')->name('locations.update');
+        Route::delete('/locations/{location}', [App\LocationController::class, 'destroy'])->whereUuid('location')->name('locations.destroy');
+        Route::post('/locations/products/{product}/transfer', [App\LocationController::class, 'transfer'])->name('locations.transfer');
+        Route::post('/orders/{order}/location', [App\LocationController::class, 'order'])->name('orders.location');
+        Route::get('/wholesale', [App\WholesaleController::class, 'index'])->name('wholesale.index');
+        Route::post('/wholesale/products/{product}', [App\WholesaleController::class, 'product'])->middleware(\App\Http\Middleware\RequireFeature::class.':wholesale')->name('wholesale.product');
+        Route::post('/wholesale/customers', [App\WholesaleController::class, 'approve'])->middleware(\App\Http\Middleware\RequireFeature::class.':wholesale')->name('wholesale.approve');
+        Route::delete('/wholesale/customers/{customer}', [App\WholesaleController::class, 'remove'])->name('wholesale.remove');
+        Route::get('/subscription-products', [App\ProductSubscriptionController::class, 'index'])->name('recurring.index');
+        Route::post('/subscription-products/{product}', [App\ProductSubscriptionController::class, 'product'])->middleware(\App\Http\Middleware\RequireFeature::class.':product_subscriptions')->name('recurring.product');
+        Route::post('/subscribers/{subscription}/cancel', [App\ProductSubscriptionController::class, 'cancel'])->whereUuid('subscription')->name('recurring.cancel');
+        Route::get('/insights', [App\InsightController::class, 'index'])->name('insights.index');
+        Route::get('/domain', [App\DomainController::class, 'index'])->name('domains.index');
+        Route::post('/domain', [App\DomainController::class, 'store'])->middleware([\App\Http\Middleware\RequireFeature::class.':custom_domain', 'throttle:6,1'])->name('domains.store');
+        Route::post('/domain/check', [App\DomainController::class, 'check'])->middleware([\App\Http\Middleware\RequireFeature::class.':custom_domain', 'throttle:6,1'])->name('domains.check');
+        Route::delete('/domain', [App\DomainController::class, 'destroy'])->name('domains.destroy');
+        Route::get('/affiliates', [App\AffiliateController::class, 'index'])->name('affiliates.index');
+        Route::post('/affiliates', [App\AffiliateController::class, 'store'])->middleware(\App\Http\Middleware\RequireFeature::class.':affiliates')->name('affiliates.store');
+        Route::post('/affiliates/{affiliate}/paid', [App\AffiliateController::class, 'paid'])->whereUuid('affiliate')->middleware(\App\Http\Middleware\RequireFeature::class.':affiliates')->name('affiliates.paid');
+        Route::get('/ordering', [App\ShopLinkController::class, 'index'])->name('shop.index');
+        Route::post('/ordering', [App\ShopLinkController::class, 'update'])->middleware(\App\Http\Middleware\RequireFeature::class.':qr_ordering')->name('shop.update');
+        Route::get('/returns', [App\ReturnController::class, 'index'])->name('returns.index');
+        Route::post('/returns/{return}', [App\ReturnController::class, 'decide'])->whereUuid('return')->middleware(\App\Http\Middleware\RequireFeature::class.':returns')->name('returns.decide');
         Route::get('/accounts', [App\ConnectionController::class, 'index'])->name('connections.index');
         Route::post('/accounts/{provider}', [App\ConnectionController::class, 'save'])->name('connections.save');
         Route::post('/accounts/{provider}/test', [App\ConnectionController::class, 'test'])->middleware('throttle:6,1')->name('connections.test');
@@ -334,6 +399,7 @@ Route::middleware(['auth:web', 'not.suspended'])->group(function () {
         Route::put('/notifications/preferences', [App\NotificationController::class, 'preferences'])->name('notifications.preferences');
         Route::post('/notifications/push', [App\NotificationController::class, 'subscribe'])->middleware('throttle:10,1,push')->name('notifications.push');
         Route::get('/notifications/{notice}', [App\NotificationController::class, 'open'])->whereUuid('notice')->name('notifications.open');
+        Route::post('/notifications/{notice}/seen', [App\NotificationController::class, 'seen'])->whereUuid('notice')->name('notifications.seen');
         Route::get('/assets', App\AssetController::class)->middleware('throttle:120,1')->name('assets');
         Route::post('/uploads/presign', [App\UploadController::class, 'presign'])->middleware('throttle:60,1')->name('uploads.presign');
         Route::post('/uploads/complete', [App\UploadController::class, 'complete'])->middleware('throttle:60,1')->name('uploads.complete');

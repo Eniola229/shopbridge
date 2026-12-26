@@ -42,7 +42,7 @@ class RunGrowth extends Command
             $count = 0;
             foreach ($users->lazyById(200) as $u) {
                 // A broadcast is news, not a receipt: email only to those who accept marketing.
-                $notifier->send($u, 'broadcast', $b->title, $b->body, $b->url, $b->email && $u->marketing_opt_in, $b->id);
+                $notifier->send($u, 'broadcast', $b->title, $b->body, $b->url, $b->email && $u->marketing_opt_in, $b->id, (bool) $b->popup);
                 $count++;
             }
             DB::table('notification_broadcasts')->where('id', $b->id)->update(['recipients' => $count]);

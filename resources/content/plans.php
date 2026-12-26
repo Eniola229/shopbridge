@@ -1,8 +1,9 @@
 <?php
 
-/* Starting values from the specification. Stage 4 moves these into the database with an admin screen. */
+/* Priced around Gemini usage cost. Admin can edit after seeding. */
 return [
-    ['name' => 'Starter', 'monthly' => 1000, 'discount' => 20, 'badge' => null, 'description' => 'For a single shop getting started.', 'items' => ['1 store', '2 team members', '100 products', '2 connected channels', '300 AI conversations a month', '20 AI images a month', '24 video seconds a month', '2 GB storage']],
-    ['name' => 'Growth', 'monthly' => 3000, 'discount' => 20, 'badge' => 'Popular', 'description' => 'For a growing business.', 'items' => ['3 stores', '5 team members', '1,000 products', '4 connected channels', '1,500 AI conversations a month', '100 AI images a month', '120 video seconds a month', '10 GB storage']],
-    ['name' => 'Pro', 'monthly' => 5000, 'discount' => 20, 'badge' => null, 'description' => 'For busy teams with several stores.', 'items' => ['10 stores', '15 team members', '10,000 products', 'All channels', '4,000 AI conversations a month', '300 AI images a month', '300 video seconds a month', '50 GB storage']],
+    ['name' => 'Starter', 'monthly' => 1200, 'discount' => 17, 'badge' => null, 'description' => 'For a single shop getting started.', 'items' => ['1 store', '2 team members', '100 products', '2 connected channels', '250 AI conversations a month', '20 AI images a month', '16 video seconds a month', '2 GB storage']],
+    ['name' => 'Growth', 'monthly' => 3500, 'discount' => 17, 'badge' => 'Popular', 'description' => 'For a growing business.', 'items' => ['2 stores', '5 team members', '1,000 products', '4 connected channels', '900 AI conversations a month', '80 AI images a month', '60 video seconds a month', '10 GB storage', 'Automation, campaigns and loyalty', 'AI business manager']],
+    ['name' => 'Business', 'monthly' => 7900, 'discount' => 17, 'badge' => null, 'description' => 'For busy teams with several stores.', 'items' => ['5 stores', '12 team members', '5,000 products', 'All channels', '2,200 AI conversations a month', '200 AI images a month', '150 video seconds a month', '30 GB storage', 'Everything in Growth', 'Custom domain']],
+    ['name' => 'Scale', 'monthly' => 19900, 'discount' => 17, 'badge' => null, 'description' => 'For chains and high-volume sellers.', 'items' => ['15 stores', '30 team members', '25,000 products', 'All channels', '6,000 AI conversations a month', '500 AI images a month', '400 video seconds a month', '100 GB storage', 'Everything in Business']],
 ];

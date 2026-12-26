@@ -14,6 +14,16 @@
 @if ($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 <div class="card"><div class="card-body">
   <p><a href="{{ route('app.customers.show', $order->customer) }}">{{ $order->customer->name }}</a> &middot; <span class="badge text-bg-secondary">{{ ucfirst(str_replace('_', ' ', $order->status)) }}</span></p>
+  @php $places = \App\Services\Commerce\Locations::all($order->business_id); @endphp
+  @if ($places->count() > 1)
+    @php $from = $order->location_id ?? $places->firstWhere('is_main', true)?->id; @endphp
+    @if ($act && in_array($order->status, ['pending_payment', 'paid', 'processing', 'ready_for_shipment'], true))
+      <form method="POST" action="{{ route('app.orders.location', $order) }}" class="d-flex gap-2 flex-wrap align-items-center mb-3">@csrf
+        <label class="small" for="location_id">Fulfil from</label>
+        <select class="form-select form-select-sm w-auto" id="location_id" name="location_id">@foreach ($places as $l)<option value="{{ $l->id }}" @selected($from === $l->id)>{{ $l->name }}</option>@endforeach</select>
+        <button class="btn btn-sm btn-outline-primary">Change</button></form>
+    @else<p class="small">Fulfilled from {{ $places->firstWhere('id', $from)?->name }}</p>@endif
+  @endif
   <div class="table-responsive"><table class="table"><thead><tr><th>Item</th><th>Quantity</th><th class="text-end">Amount</th></tr></thead><tbody>
   @foreach ($order->items as $i)<tr><td>{{ $i->name }}{{ $i->variant ? ', '.$i->variant : '' }}@foreach ($i->components ?? [] as $part)<div class="small text-body-secondary">{{ $part['quantity'] }} x {{ $part['name'] }}</div>@endforeach</td><td>{{ $i->quantity }}</td><td class="text-end">{{ $money($i->price_minor * $i->quantity) }}</td></tr>@endforeach
   </tbody><tfoot>
@@ -21,6 +31,8 @@
   @if ($order->delivery_zone)<tr><td colspan="2">Delivery ({{ $order->delivery_zone }})</td><td class="text-end">{{ $order->shipping_minor ? $money($order->shipping_minor) : 'Free' }}</td></tr>@endif
   @if ($order->tax_minor)<tr><td colspan="2">{{ $order->tax_inclusive ? 'Includes tax' : 'Tax' }} ({{ (float) $order->tax_percent }}%)</td><td class="text-end">{{ $money($order->tax_minor) }}</td></tr>@endif
   <tr><th colspan="2">Total</th><th class="text-end">{{ $money($order->total_minor) }}</th></tr>
+  @if ($order->gift_minor)<tr><td colspan="2">Paid by gift card</td><td class="text-end">-{{ $money($order->gift_minor) }}</td></tr>
+  <tr><th colspan="2">{{ $order->status === 'pending_payment' ? 'Still to pay' : 'Paid another way' }}</th><th class="text-end">{{ $money($order->amountDue()) }}</th></tr>@endif
   </tfoot></table></div>
   @if ($act)
   @if ($order->status === 'pending_payment')<p><a class="btn btn-outline-secondary btn-sm" href="{{ route('app.orders.edit', $order) }}">Edit items</a></p>@endif

@@ -44,7 +44,7 @@ class SetupSteps
             }
         }
 
-        if (ChannelConnection::where('status', 'active')->exists()) {
+        if (ChannelConnection::where('status', 'active')->where('channel', '!=', 'web')->exists()) {
             $done[] = 'channels';
         }
 

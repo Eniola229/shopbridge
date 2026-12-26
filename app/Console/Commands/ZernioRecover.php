@@ -30,7 +30,7 @@ class ZernioRecover extends Command
         }
 
         $hours = $this->option('hours') ? max(1, (int) $this->option('hours')) : null;
-        foreach (ChannelConnection::withoutGlobalScope('business')->whereIn('status', ['active', 'error'])->orderBy('synced_at')->get() as $c) {
+        foreach (ChannelConnection::withoutGlobalScope('business')->whereIn('status', ['active', 'error'])->where('channel', '!=', 'web')->orderBy('synced_at')->get() as $c) {
             try {
                 $recovery->sweep($c, $hours);
             } catch (RateLimited $e) {

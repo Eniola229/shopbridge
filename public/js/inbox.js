@@ -34,24 +34,44 @@
   }
   function fail(e) { var box = $('ib-error'); if (box) box.textContent = e.message; }
 
+  /* Channel marks and avatars */
+  var channel = '';
+  var marks = {
+    whatsapp: 'M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z',
+    instagram: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm5 5.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z',
+    messenger: 'M12 2C6.4 2 2 6.1 2 11.7c0 2.9 1.2 5.4 3.1 7.1V22l3-1.6c1.2.3 2.5.5 3.9.5 5.6 0 10-4.1 10-9.7S17.6 2 12 2zm1 12.8-2.5-2.7-4.9 2.7L11 9l2.6 2.7L18.4 9z',
+    x: 'M17.5 3h3.3l-7.2 8.2L22 21h-6.6l-5.2-6.3L4.4 21H1.1l7.7-8.8L1 3h6.8l4.7 5.8zm-1.2 16h1.8L7 4.9H5.1z'
+  };
+  function avatar(box, name, label) {
+    var key = String(label).toLowerCase().replace('facebook ', '');
+    box.textContent = (String(name).replace(/[^\p{L}\p{N}]/gu, '').charAt(0) || '#').toUpperCase();
+    if (!marks[key]) return box;
+    var badge = el('span', 'ib-badge ' + key);
+    badge.title = label;
+    badge.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="' + marks[key] + '"/></svg>';
+    box.append(badge);
+    return box;
+  }
+
   /* Conversation list */
   function loadList() {
     if (busy.list) { busy.listAgain = true; return; }
     busy.list = true; lastList = Date.now();
-    var q = new URLSearchParams({ filter: $('ib-filter').value, q: $('ib-search').value, limit: limit });
+    var q = new URLSearchParams({ filter: $('ib-filter').value, q: $('ib-search').value, limit: limit, channel: channel });
     request(d.list + '?' + q).then(function (j) {
       var rows = $('ib-rows'), focused = document.activeElement && document.activeElement.dataset.id;
       rows.textContent = '';
-      if (!j.items.length) rows.append(el('p', 'p-3 text-body-secondary', 'No conversations yet.'));
+      var chip = document.querySelector('#ib-channels [aria-pressed=true]');
+      if (!j.items.length) rows.append(el('p', 'p-3 ib-small', channel ? 'No ' + chip.textContent + ' conversations found.' : 'No conversations found.'));
       j.items.forEach(function (c) {
-        var b = el('button', 'ib-row' + (c.id === current ? ' active' : ''));
+        var b = el('button', 'ib-row' + (c.id === current ? ' active' : '') + (c.unread ? ' unread' : ''));
         b.dataset.id = c.id;
-        var top = el('div', 'd-flex justify-content-between gap-2');
-        top.append(el('strong', 'text-truncate', c.name), el('span', 'small', when(c.at)));
-        var mid = el('div', 'd-flex justify-content-between gap-2');
-        mid.append(el('span', 'small text-truncate', c.preview || ''));
-        if (c.unread) mid.append(el('span', 'badge text-bg-primary', String(c.unread)));
-        b.append(top, mid, el('div', 'small text-body-secondary', c.channel + ' · ' + (c.assignee || 'Unassigned') + (c.mode === 'human' ? ' · Team replying' : '')));
+        var info = el('div', 'ib-info'), top = el('div', 'ib-line'), mid = el('div', 'ib-line');
+        top.append(el('strong', 'text-truncate', c.name), el('span', 'ib-small flex-shrink-0', when(c.at)));
+        mid.append(el('span', 'ib-preview text-truncate', c.preview || ''));
+        if (c.unread) mid.append(el('span', 'ib-count', String(c.unread)));
+        info.append(top, mid, el('div', 'ib-small text-truncate', c.channel + ' · ' + (c.assignee || 'Unassigned') + (c.mode === 'human' ? ' · Team replying' : '')));
+        b.append(avatar(el('span', 'ib-av'), c.name, c.channel), info);
         b.onclick = function () { open(c.id); };
         rows.append(b);
         if (c.id === focused) b.focus();
@@ -180,11 +200,13 @@
   function draw(m) {
     var n = el('div', 'ib-msg ' + (m.type === 'system' ? 'system' : m.direction));
     n.dataset.id = m.id; n.dataset.order = m.at + m.id;
-    if (m.media && m.type === 'image') { var a = el('a'), img = el('img'); a.href = m.media; a.target = '_blank'; a.rel = 'noopener'; img.src = m.media; img.alt = m.name || 'Picture'; img.loading = 'lazy'; a.append(img); n.append(a); }
-    else if (m.media && (m.type === 'video' || m.type === 'audio')) { var v = el(m.type); v.controls = true; v.preload = 'none'; v.src = m.media; n.append(v); }
-    else if (m.media) { var f = el('a', 'd-block', m.name || 'Download file'); f.href = m.media; f.target = '_blank'; f.rel = 'noopener'; n.append(f); }
-    else if (m.type !== 'text' && m.type !== 'system') n.append(el('em', 'd-block', m.direction === 'in' ? 'Attachment' + (m.error ? '' : ' is being saved') : 'Attachment'));
-    if (m.body) n.append(el('span', '', m.body));
+    var bubble = el('div', 'ib-bubble');
+    n.append(bubble);
+    if (m.media && m.type === 'image') { var a = el('a'), img = el('img'); a.href = m.media; a.target = '_blank'; a.rel = 'noopener'; img.src = m.media; img.alt = m.name || 'Picture'; img.loading = 'lazy'; a.append(img); bubble.append(a); }
+    else if (m.media && (m.type === 'video' || m.type === 'audio')) { var v = el(m.type); v.controls = true; v.preload = 'none'; v.src = m.media; bubble.append(v); }
+    else if (m.media) { var f = el('a', 'd-block', m.name || 'Download file'); f.href = m.media; f.target = '_blank'; f.rel = 'noopener'; bubble.append(f); }
+    else if (m.type !== 'text' && m.type !== 'system') bubble.append(el('em', 'd-block', m.direction === 'in' ? 'Attachment' + (m.error ? '' : ' is being saved') : 'Attachment'));
+    if (m.body) bubble.append(el('span', '', m.body));
     if (m.type === 'system') { n.append(el('div', 'ib-meta', when(m.at))); return n; }
     var who = m.sender === 'assistant' ? 'Assistant' : (m.sender === 'user' ? (m.by || 'Sent from the channel app') : '');
     var state = m.direction === 'out' ? { queued: 'Sending', sent: 'Sent', delivered: 'Delivered', read: 'Read', failed: 'Not sent' }[m.status] : '';
@@ -200,6 +222,7 @@
 
   function details() {
     $('ib-name').textContent = detail.name;
+    avatar($('ib-avatar'), detail.name, detail.channel);
     $('ib-sub').textContent = [detail.channel, detail.phone, detail.assignee ? 'Assigned to ' + detail.assignee : 'Unassigned'].filter(Boolean).join(' · ');
     $('ib-typing').textContent = detail.typing.length ? detail.typing.join(', ') + ' is writing' : '';
     $('ib-closed').textContent = detail.blocked || 'The reply window has closed. ' + (detail.channel === 'WhatsApp' && canReply ? 'Send an approved template, or wait for the customer to write.' : 'You can write again after the customer sends a message.');
@@ -267,12 +290,13 @@
       sendToken = sendToken || uuid(); // kept until it succeeds, so pressing again cannot send twice
       request(d.base + '/' + id + '/messages', { text: text, key: attached ? attached.key : null, token: sendToken }).then(function () {
         if (id !== current) return;
-        $('ib-text').value = ''; attached = null; sendToken = null; showAttached();
+        $('ib-text').value = ''; $('ib-text').style.height = ''; attached = null; sendToken = null; showAttached();
         loadThread(); loadList();
       }).catch(fail).finally(function () { busy.send = false; $('ib-send').disabled = detail && detail.closed; });
     });
     $('ib-text').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('ib-form').requestSubmit(); } });
     $('ib-text').addEventListener('input', function () {
+      this.style.height = '40px'; this.style.height = Math.min(132, this.scrollHeight) + 'px';
       sendToken = null;
       if (current && Date.now() - lastTyped > 4000) { lastTyped = Date.now(); request(d.base + '/' + current + '/typing', {}).catch(function () {}); }
     });
@@ -329,6 +353,13 @@
   var searchTimer;
   $('ib-search').oninput = function () { clearTimeout(searchTimer); searchTimer = setTimeout(loadList, 300); };
   $('ib-filter').onchange = loadList;
+  $('ib-channels').onclick = function (e) {
+    var chip = e.target.closest('button');
+    if (!chip) return;
+    channel = chip.dataset.channel; limit = 40;
+    this.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b === chip)); });
+    if (busy.list) busy.listAgain = true; else loadList();
+  };
   $('ib-more').onclick = function () { limit = Math.min(500, limit + 40); loadList(); };
   $('ib-scroll').addEventListener('scroll', function () { if (this.scrollTop < 60) older(); });
   $('ib-back').onclick = function () { root.querySelector('.ib').classList.remove('open'); $('ib-side').hidden = true; current = null; };

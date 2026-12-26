@@ -57,8 +57,10 @@ return [
         'Learn' => [['Pricing', 'pricing', 'Plans and prices'], ['Help', 'help', 'Common questions'], ['Contact', 'contact', 'Talk to a person']],
     ],
     'footer' => [
-        'Product' => [['Features', 'features'], ['Online store', 'features/store'], ['AI sales agent', 'features/ai-sales-agent'], ['Pricing', 'pricing']],
-        'Company' => [['Help', 'help'], ['Blog', 'blog'], ['Careers', 'careers'], ['Contact', 'contact']],
+        'Product' => [['All features', 'features'], ['Online store', 'features/store'], ['Unified inbox', 'features/inbox'], ['Payments', 'features/payments'], ['Pricing', 'pricing'], ['Compare plans', 'pricing#compare']],
+        'AI tools' => [['AI sales agent', 'features/ai-sales-agent'], ['AI setup assistant', 'features/ai-setup'], ['AI creative studio', 'features/ai-studio']],
+        'Resources' => [['Help centre', 'help'], ['Blog', 'blog'], ['Blog RSS feed', 'blog.rss'], ['Sitemap', 'sitemap.xml']],
+        'Company' => [['Contact us', 'contact'], ['Careers', 'careers'], ['Create your account', 'register'], ['Sign in', 'login']],
         'Legal' => [['Terms of Service', 'legal/terms-of-service'], ['Privacy Policy', 'legal/privacy-policy'], ['Cookie Policy', 'legal/cookie-policy'], ['Refund and Cancellation', 'legal/refund-policy'], ['Acceptable Use', 'legal/acceptable-use-policy']],
     ],
 ];

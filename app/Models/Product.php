@@ -13,6 +13,15 @@ class Product extends Model
 
     protected $guarded = ['id', 'business_id'];
 
+    protected static function booted(): void
+    {
+        static::saved(function (self $product) {
+            if ($product->wasChanged(['stock', 'variants'])) {
+                app(\App\Services\Commerce\Locations::class)->reconcile($product);
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return ['images' => 'array', 'variants' => 'array', 'price_minor' => 'integer', 'compare_at_minor' => 'integer', 'stock' => 'integer', 'low_stock' => 'integer'];

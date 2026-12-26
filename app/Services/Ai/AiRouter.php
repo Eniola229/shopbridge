@@ -55,7 +55,7 @@ class AiRouter implements AiProvider
             return 'This kind of model is billed per use, so it has no free test. Make one small item with it in AI Studio and check Admin > AI > Usage.';
         }
         try {
-            $key = Crypt::decryptString($model['key']);
+            $key = (string) Models::key($model);
             $response = $this->call($model, $key, null, 'Reply with OK', 500);
         } catch (\Throwable $e) {
             return 'Could not reach the provider: '.$e->getMessage();
@@ -84,7 +84,7 @@ class AiRouter implements AiProvider
             $reservation = $spend->reserve($business, null, 0, (int) ceil((strlen($system.$message) / 4 + ($image ? 2000 : 0)) * $model['price'] + $max * $model['price_out']));
             $from = microtime(true);
             try {
-                $response = $this->call($model, Crypt::decryptString($model['key']), $system, $message, $max, $image, $options);
+                $response = $this->call($model, (string) Models::key($model), $system, $message, $max, $image, $options);
             } catch (\Illuminate\Http\Client\ConnectionException) {
                 $spend->release($reservation);
                 CallLog::write($business, $task, $model, 0, (int) ((microtime(true) - $from) * 1000), 'Could not connect');
@@ -131,8 +131,15 @@ class AiRouter implements AiProvider
             $reservation = $spend->reserve($business, null, 0, $cost);
             $from = microtime(true);
             try {
-                $response = Http::timeout(60)->withOptions(['allow_redirects' => false])->withToken(Crypt::decryptString($model['key']))
+                if ($model['provider'] === 'google') {
+                    $mime = str_ends_with($name, '.mp3') ? 'audio/mp3' : (str_ends_with($name, '.ogg') ? 'audio/ogg' : 'audio/aac');
+                    $response = Http::timeout(60)->withOptions(['allow_redirects' => false])->withHeaders(['x-goog-api-key' => (string) Models::key($model)])
+                        ->post('https://generativelanguage.googleapis.com/v1beta/models/'.$model['model'].':generateContent', ['contents' => [['parts' => [
+                            ['text' => 'Write down exactly what is said. Reply with the words only.'], ['inlineData' => ['mimeType' => $mime, 'data' => base64_encode($bytes)]]]]]]);
+                } else {
+                $response = Http::timeout(60)->withOptions(['allow_redirects' => false])->withToken((string) Models::key($model))
                     ->attach('file', $bytes, $name)->post($address.'/audio/transcriptions', ['model' => $model['model']]);
+                }
             } catch (\Illuminate\Http\Client\ConnectionException) {
                 $spend->release($reservation);
                 continue;
@@ -142,7 +149,7 @@ class AiRouter implements AiProvider
                 $spend->settle($reservation, 0, $cost);
                 CallLog::write($business, 'voice_transcription', $model, $cost, $ms, null, 0, 0, $seconds);
 
-                return trim((string) $response->json('text'));
+                return trim((string) ($response->json('text') ?? $response->json('candidates.0.content.parts.0.text')));
             }
             $spend->release($reservation);
             CallLog::write($business, 'voice_transcription', $model, 0, $ms, 'HTTP '.$response->status());

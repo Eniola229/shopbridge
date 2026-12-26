@@ -17,7 +17,7 @@
 <title>@yield('title') | {{ $brand }}</title>
 <meta name="robots" content="noindex, follow"><meta name="csrf-token" content="{{ csrf_token() }}">
 <link rel="icon" href="{{ \App\Support\Brand::favicon() ?: 'data:,' }}">
-<link rel="stylesheet" href="{{ asset('css/tokens.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/marketing.css') }}"><link rel="stylesheet" href="{{ asset('css/pz-delight.css') }}?v=2">
+<link rel="stylesheet" href="{{ asset('css/tokens.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/marketing.css') }}?v=5"><link rel="stylesheet" href="{{ asset('css/pz-delight.css') }}?v=2">
 <script>try{var t=localStorage.getItem('pz_theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t)}}catch(e){}</script>
 </head>
 <body>
@@ -45,4 +45,6 @@
 </div>
 <script src="{{ asset('js/marketing.js') }}" defer></script>
 <script src="{{ asset('js/pz-delight.js') }}" defer></script>
+@include('partials.cookie-banner')
+@include('partials.tracking')
 </body></html>

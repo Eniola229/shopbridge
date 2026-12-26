@@ -85,6 +85,11 @@ class ProductController extends Controller
         });
         AuditLogger::log('product.created', $product);
 
+        // A digital product is not ready until it has a file, so go straight to the upload page.
+        if ($product->type === 'digital') {
+            return redirect()->route('app.files.index', $product)->with('status', $product->name.' is saved. Now add the files buyers will download.');
+        }
+
         return redirect()->route('app.products.index')->with('status', $product->name.' is saved.');
     }
 

@@ -10,6 +10,10 @@
   <label class="form-label" for="c">Customer</label>
   <select class="form-select mb-3" id="c" name="customer_id" required>@foreach ($customers as $c)<option value="{{ $c->id }}" @selected(old('customer_id') === $c->id)>{{ $c->name }}</option>@endforeach</select>
   @endunless
+  @unless ($order)
+    @php $other = \App\Services\Commerce\Selling::currencies(auth('web')->user()->business()); @endphp
+    @if ($other)<label class="form-label" for="currency">Currency</label><select class="form-select mb-3" id="currency" name="currency"><option value="">{{ auth('web')->user()->business()->currency }} (prices below)</option>@foreach (array_keys($other) as $c)<option value="{{ $c }}" @selected(old('currency') === $c)>{{ $c }}</option>@endforeach</select>@endif
+  @endunless
   @php $lines = $order ? $order->items->values() : collect(); @endphp
   @for ($i = 0; $i < max(8, $lines->count() + 3); $i++)
   @php

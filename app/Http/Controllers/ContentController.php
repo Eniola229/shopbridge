@@ -40,7 +40,8 @@ class ContentController extends Controller
     {
         $a = self::live('help')->where('slug', $slug)->first() ?? abort(404);
 
-        return $this->page('site.article', $a->title, $a->summary ?? $a->title, ['a' => $a, 'back' => route('help'), 'backLabel' => 'All help']);
+        return $this->page('site.article', $a->title, $a->summary ?? $a->title, ['a' => $a, 'back' => route('help'), 'backLabel' => 'All help',
+            'related' => self::live('help')->where('category', $a->category)->where('slug', '!=', $slug)->orderBy('title')->limit(4)->get()]);
     }
 
     public function blog(Request $request)

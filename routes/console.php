@@ -12,6 +12,8 @@ Schedule::command('shopbridge:zernio-health')->hourly()->withoutOverlapping();
 Schedule::command('shopbridge:zernio-recover')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('shopbridge:ai-sweep')->everyThirtyMinutes()->withoutOverlapping();
 
+Schedule::command('shopbridge:shop-tasks')->hourly()->withoutOverlapping();
+
 // Stage 8: automations, campaigns, newsletters, broadcasts and reminders.
 Schedule::command('shopbridge:growth')->everyMinute()->withoutOverlapping();
 Schedule::command('shopbridge:engage')->hourly()->withoutOverlapping();

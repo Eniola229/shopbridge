@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Site\ContactRequest;
 use App\Models\LegalDocument;
+use App\Services\Tracking\Tracking;
 use App\Support\Brand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -22,6 +23,10 @@ class SiteController extends Controller
 
     public function home(Request $request)
     {
+        if ($shop = request()->attributes->get('custom_shop')) {
+            return app(ShopController::class)->show($request, $shop);
+        }
+
         return $this->page('site.home', Brand::name().': sell through conversations', $this->content()['hero']['sub'], ['home' => true, 'faqs' => \App\Support\HelpCentre::faqs('home'), 'plans' => \App\Models\Plan::forSite(), 'interval' => $request->query('interval') === 'year' ? 'year' : 'month']);
     }
 
@@ -68,6 +73,8 @@ class SiteController extends Controller
 
         Mail::to(Brand::supportEmail())->queue(new \App\Mail\ContactMail($data['name'], $data['email'], $data['subject'] ?? 'Website message', $data['message']));
 
+        Tracking::event('lead', null, ['email' => $data['email']]);
+
         return back()->with('status', 'Thank you. Your message is on its way and we will reply by email.');
     }
 
@@ -75,6 +82,9 @@ class SiteController extends Controller
     {
         $c = $this->content();
         $urls = [route('home'), route('features'), route('pricing'), route('help'), route('contact'), route('blog'), route('careers')];
+        foreach (array_keys(LegalDocument::defaults()) as $slug) {
+            $urls[] = route('legal', $slug);
+        }
         foreach (['help' => 'help.article', 'post' => 'blog.post', 'job' => 'careers.job'] as $type => $name) {
             foreach (ContentController::live($type)->pluck('slug') as $slug) {
                 $urls[] = route($name, $slug);

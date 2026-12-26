@@ -56,7 +56,7 @@ class OrderController extends Controller
     {
         abort_if($request->user()->businessRole() === 'viewer', 403);
         $data = $this->validated($request) + $request->validate(['customer_id' => ['required', 'uuid']]);
-        $order = $orders->create(Customer::findOrFail($data['customer_id']), $data['lines'], $data['note'] ?? null, $data['discount_code'] ?? null, $data['delivery_zone'] ?? null);
+        $order = $orders->create(Customer::findOrFail($data['customer_id']), $data['lines'], $data['note'] ?? null, $data['discount_code'] ?? null, $data['delivery_zone'] ?? null, currency: $request->validate(['currency' => ['nullable', 'string', 'size:3']])['currency'] ?? null);
         if ($request->boolean('notify')) {
             $orders->notify($order);
         }

@@ -19,6 +19,7 @@
       @if ($manage && ($p->stock !== null || collect($p->variants ?? [])->contains(fn ($v) => $v['stock'] !== null)))
       <form method="POST" action="{{ route('app.inventory.adjust', $p) }}" class="row g-2">@csrf
         @if ($p->variants)<div class="col-md-3"><select class="form-select" name="variant" aria-label="Option">@foreach ($p->variants as $v)<option value="{{ \App\Services\InventoryService::key($v) }}">{{ $v['name'] }}</option>@endforeach</select></div>@endif
+        @if ($places->count() > 1)<div class="col-md-3"><select class="form-select" name="location_id" aria-label="Location">@foreach ($places as $l)<option value="{{ $l->id }}">{{ $l->name }}</option>@endforeach</select></div>@endif
         <div class="col-md-2"><input class="form-control" type="number" name="change" placeholder="+10 or -2" aria-label="Change" required></div>
         <div class="col-md-3"><select class="form-select" name="reason" aria-label="Reason">@foreach (\App\Http\Controllers\App\InventoryController::REASONS as $k => $l)<option value="{{ $k }}">{{ $l }}</option>@endforeach</select></div>
         <div class="col-md-2"><input class="form-control" name="note" maxlength="190" placeholder="Note" aria-label="Note"></div>
@@ -34,7 +35,7 @@
 <div class="card" id="history"><div class="card-body">
   <div class="d-flex justify-content-between mb-2"><h2 class="h5 mb-0">Stock history (latest 50)</h2>@if ($manage)<a class="btn btn-sm btn-outline-secondary" href="{{ route('app.inventory.export', request()->only('product')) }}">Export CSV</a>@endif</div>
   <div class="table-responsive"><table class="table"><thead><tr><th>Date</th><th>Product</th><th>Change</th><th>Left</th><th>Reason</th><th>By</th></tr></thead><tbody>
-  @forelse ($movements as $m)<tr><td>{{ $m->created_at }}</td><td>{{ $m->product }}{{ $m->variant ? ', '.$m->variant : '' }}</td><td>{{ $m->change > 0 ? '+' : '' }}{{ $m->change }}</td><td>{{ $m->stock_after }}</td><td>{{ ucfirst(str_replace('_', ' ', $m->reason)) }}{{ $m->note ? ': '.$m->note : '' }}</td><td>{{ $m->actor }}</td></tr>
+  @forelse ($movements as $m)<tr><td>{{ $m->created_at }}</td><td>{{ $m->product }}{{ $m->variant ? ', '.$m->variant : '' }}</td><td>{{ $m->change > 0 ? '+' : '' }}{{ $m->change }}</td><td>{{ $m->stock_after }}</td><td>{{ ucfirst(str_replace('_', ' ', $m->reason)) }}{{ $m->note ? ': '.$m->note : '' }}{{ $m->location ? ' ('.$m->location.')' : '' }}</td><td>{{ $m->actor }}</td></tr>
   @empty<tr><td colspan="6">No stock changes yet.</td></tr>@endforelse
   </tbody></table></div>
 </div></div>

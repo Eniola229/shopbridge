@@ -8,6 +8,8 @@ use App\Models\LegalAcceptance;
 use App\Models\User;
 use App\Services\SignIn;
 use App\Services\AuditLogger;
+use App\Services\Tracking\Tracking;
+use App\Support\Consent;
 use App\Support\VisitorCountry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -69,10 +71,11 @@ class GoogleController extends Controller
                     'display_currency' => VisitorCountry::currency($country),
                     'terms_accepted_at' => now(),
                 ]);
-                $user->forceFill(['plan_required' => true])->save();
+                $user->forceFill(['plan_required' => true, 'tracking_consent' => Consent::marketing($request)])->save();
                 LegalAcceptance::record($user, $request->ip());
                 AuditLogger::log('user.registered', $user, [], ['method' => 'google']);
                 WelcomeMail::sendTo($user);
+                Tracking::event('registration', $user, [], 'signup-'.$user->id);
             }
         }
 

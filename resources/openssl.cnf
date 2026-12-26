@@ -1,0 +1,6 @@
+# Used only to make the browser push (VAPID) key pair.
+[req]
+default_bits = 2048
+distinguished_name = dn
+
+[dn]

@@ -26,7 +26,7 @@ class Messenger
     public function send(Customer $c, string $subject, string $body, bool $promotion, string $via = 'auto'): array
     {
         $no = fn (string $why) => ['status' => 'skipped', 'channel' => null, 'reason' => $why, 'message_id' => null];
-        $chat = Conversation::withoutGlobalScope('business')->where('business_id', $c->business_id)->where('customer_id', $c->id)->orderByDesc('last_inbound_at')->first();
+        $chat = Conversation::withoutGlobalScope('business')->where('business_id', $c->business_id)->where('customer_id', $c->id)->where('channel', '!=', 'web')->orderByDesc('last_inbound_at')->first();
         // A customer who wrote STOP is opted out for good.
         if ($chat && $c->marketing_opt_out_at === null && DB::table('messages')->where('conversation_id', $chat->id)->where('direction', 'in')->whereIn(DB::raw('lower(trim(body))'), ['stop', 'unsubscribe'])->exists()) {
             $c->forceFill(['marketing_opt_out_at' => now()])->save();

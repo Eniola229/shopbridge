@@ -47,12 +47,12 @@ class Outbox
         $this->window($to, $sender === 'user');
         $driver = Channels::driver($to->channel);
         if (strlen($text) > $driver->textLimit()) {
-            throw new ChannelException('That is too long for '.Channels::NAMES[$to->channel].' ('.$driver->textLimit().' characters at most).');
+            throw new ChannelException('That is too long for '.Channels::name($to->channel).' ('.$driver->textLimit().' characters at most).');
         }
         if ($file) {
             $max = $driver->attachments()[$file->mime] ?? null;
             if ($max === null || $file->size > $max) {
-                throw new ChannelException(Channels::NAMES[$to->channel].($max === null ? ' cannot send this type of file.' : ' accepts this type up to '.intdiv($max, 1048576).' MB.'));
+                throw new ChannelException(Channels::name($to->channel).($max === null ? ' cannot send this type of file.' : ' accepts this type up to '.intdiv($max, 1048576).' MB.'));
             }
         }
 

@@ -10,6 +10,12 @@ use App\Models\Customer;
 use App\Models\Discount;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\Commerce\GiftCards;
+use App\Services\Commerce\Locations;
+use App\Services\Commerce\Selling;
+use App\Support\Fx;
+use App\Services\Commerce\Subscribers;
+use App\Services\Commerce\Wholesale;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -23,13 +29,30 @@ class OrderService
     }
 
     /** @param array<int, array{product_id: string, quantity: int, variant?: ?string}> $lines */
-    public function create(Customer $customer, array $lines, ?string $note = null, ?string $code = null, ?string $zone = null): Order
+    public function create(Customer $customer, array $lines, ?string $note = null, ?string $code = null, ?string $zone = null, bool $public = false, ?string $currency = null): Order
     {
-        return DB::transaction(function () use ($customer, $lines, $note, $code, $zone) {
+        return DB::transaction(function () use ($customer, $lines, $note, $code, $zone, $public, $currency) {
             // The assistant creates orders from a queued job, where nobody is signed in.
-            $business = auth('web')->user()?->business() ?? Business::findOrFail($customer->business_id);
-            $order = Order::create(['customer_id' => $customer->id, 'reference' => 'SB-'.Str::upper(Str::random(10)), 'status' => 'pending_payment', 'currency' => $business->currency, 'total_minor' => 0, 'note' => $note]);
-            $this->fill($order, $customer, $lines, $code, $zone);
+            $business = Business::findOrFail($customer->business_id);
+            $rate = null;
+            if ($currency && $currency !== $business->currency) {
+                $rate = Selling::currencies($business)[$currency] ?? throw ValidationException::withMessages(['items' => 'This shop does not sell in '.$currency.'.']);
+            }
+            // The rate is kept on the order, so later edits and reports use the same one.
+            $order = Order::create(['customer_id' => $customer->id, 'reference' => 'SB-'.Str::upper(Str::random(10)), 'status' => 'pending_payment', 'currency' => $rate ? $currency : $business->currency, 'fx_rate' => $rate, 'total_minor' => 0, 'note' => $note]);
+            $this->fill($order, $customer, $lines, $code, $zone, $public);
+            $this->record($order, null, 'pending_payment');
+
+            return $order;
+        });
+    }
+
+    /** A gift card bought on the store page: no stock, delivery, tax or discount. */
+    public function createGiftCardOrder(Customer $customer, string $cardId, int $minor, string $currency): Order
+    {
+        return DB::transaction(function () use ($customer, $cardId, $minor, $currency) {
+            $order = Order::create(['customer_id' => $customer->id, 'reference' => 'SB-'.Str::upper(Str::random(10)), 'status' => 'pending_payment', 'currency' => $currency, 'total_minor' => $minor, 'note' => 'Web order, gift card']);
+            $order->items()->create(['product_id' => $cardId, 'name' => 'Gift card', 'type' => 'gift_card', 'price_minor' => $minor, 'quantity' => 1, 'stock_taken' => false]);
             $this->record($order, null, 'pending_payment');
 
             return $order;
@@ -44,10 +67,23 @@ class OrderService
             if ($locked->status !== 'pending_payment') {
                 throw ValidationException::withMessages(['items' => 'Only orders waiting for payment can be edited.']);
             }
+            if ($locked->items()->where('type', 'gift_card')->exists()) {
+                throw ValidationException::withMessages(['items' => 'A gift card order cannot be edited. Cancel it instead.']);
+            }
+            $cardId = $locked->gift_card_id;
+            app(GiftCards::class)->release($locked);
             $this->release($locked, 'order_edited');
             $locked->items()->delete();
             $locked->update(['note' => $note]);
             $this->fill($locked, $locked->customer, $lines, $code, $zone);
+            // Take the same card again for the new total, if it can still be used.
+            if ($cardId && ($code = DB::table('gift_cards')->where('id', $cardId)->value('code'))) {
+                try {
+                    app(GiftCards::class)->apply($locked, $code);
+                } catch (ValidationException) {
+                    // The money is already back on the card.
+                }
+            }
             $this->record($locked, 'pending_payment', 'pending_payment');
         });
         $order->refresh();
@@ -68,6 +104,8 @@ class OrderService
             }
             if (in_array($to, ['cancelled', 'refunded'], true)) {
                 $this->delivery->revoke($locked);
+                app(GiftCards::class)->release($locked);
+                app(GiftCards::class)->void($locked);
             }
             $this->record($locked, $from, $to);
         });
@@ -75,10 +113,48 @@ class OrderService
 
         if ($to === 'paid') {
             $this->delivery->deliver($order);
+            app(GiftCards::class)->activate($order);
+            app(Subscribers::class)->activate($order);
         }
         if ($notify) {
             $this->notify($order);
         }
+    }
+
+    /** Moves an order that has not left yet to another location. Totals stay the same; only the places change. */
+    public function setLocation(Order $order, string $locationId): void
+    {
+        DB::transaction(function () use ($order, $locationId) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($locked->status, ['pending_payment', 'paid', 'processing', 'ready_for_shipment'], true)) {
+                throw ValidationException::withMessages(['status' => 'This order has already left, so its location cannot change.']);
+            }
+            if (! Locations::enabled($locked->business_id)) {
+                throw ValidationException::withMessages(['status' => 'Your plan does not include multiple locations.']);
+            }
+            $parts = $locked->items()->where('stock_taken', true)->get()
+                ->flatMap(fn ($i) => $i->components ?? [['product_id' => $i->product_id, 'variant_key' => $i->variant_key, 'quantity' => $i->quantity, 'taken' => true]])
+                ->where('taken', true);
+            $products = Product::withTrashed()->whereIn('id', $parts->pluck('product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $locked->update(['location_id' => $locationId]);
+
+            $sold = [];
+            foreach ($parts as $part) {
+                if ($product = $products->get($part['product_id'])) {
+                    $pool = Locations::pool($product, $part['variant_key']);
+                    $sold[$product->id.'|'.$pool] = [$product, $pool, ($sold[$product->id.'|'.$pool][2] ?? 0) + $part['quantity']];
+                }
+            }
+            $locations = app(Locations::class);
+            foreach ($sold as [$product, $pool, $quantity]) {
+                $locations->giveBack($product, $pool, $quantity, $locked->id);
+                // The total is already down by this order, so add it back to see what each place had.
+                if (($total = Locations::total($product, $pool)) !== null) {
+                    $locations->sell($product, $pool, $quantity, $locked->id, $total + $quantity);
+                }
+            }
+        });
+        $order->refresh();
     }
 
     public function notify(Order $order): void
@@ -90,7 +166,7 @@ class OrderService
         }
     }
 
-    private function fill(Order $order, Customer $customer, array $lines, ?string $code, ?string $zone): void
+    private function fill(Order $order, Customer $customer, array $lines, ?string $code, ?string $zone, bool $public = false): void
     {
         $subtotal = 0;
         // Lock every product involved, parts of bundles included, in one fixed order to avoid deadlocks.
@@ -98,19 +174,28 @@ class OrderService
         $ids = $ids->merge(BundleItem::whereIn('bundle_id', $ids)->pluck('product_id'))->unique();
         $locked = Product::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
+        // Keep a location already set on the order; otherwise pick one that can fill all of it.
+        if (! $order->location_id) {
+            $order->update(['location_id' => app(Locations::class)->choose($order->business_id, $lines, $customer->country)]);
+        }
+
+        $business = Business::findOrFail($order->business_id);
+        $rate = $order->fx_rate ? (float) $order->fx_rate : null;
+
         foreach (collect($lines)->sortBy('product_id') as $line) {
             $product = $locked->get($line['product_id']);
             $qty = (int) $line['quantity'];
             if (! $product || $product->status !== 'active' || $qty < 1) {
                 throw ValidationException::withMessages(['items' => 'One of those products is not on sale.']);
             }
-            if ($product->currency !== $order->currency) {
+            if ($product->currency !== ($rate ? $business->currency : $order->currency)) {
                 throw ValidationException::withMessages(['items' => $product->name.' is priced in '.$product->currency.', not '.$order->currency.'.']);
             }
             if ($product->type === 'bundle') {
                 $components = $this->takeBundle($product, $qty, $order, $locked);
-                $order->items()->create(['product_id' => $product->id, 'name' => $product->name, 'type' => 'bundle', 'price_minor' => $product->price_minor, 'quantity' => $qty, 'components' => $components, 'stock_taken' => in_array(true, array_column($components, 'taken'), true)]);
-                $subtotal += $product->price_minor * $qty;
+                $unit = $rate ? Selling::price($product, null, $order->currency, $rate) : $product->price_minor;
+                $order->items()->create(['product_id' => $product->id, 'name' => $product->name, 'type' => 'bundle', 'price_minor' => $unit, 'quantity' => $qty, 'components' => $components, 'stock_taken' => in_array(true, array_column($components, 'taken'), true)]);
+                $subtotal += $unit * $qty;
                 continue;
             }
             $key = ($line['variant'] ?? '') ?: null;
@@ -118,7 +203,14 @@ class OrderService
             if (($product->variants ?: false) && ! $variant) {
                 throw ValidationException::withMessages(['items' => 'Choose an option for '.$product->name.'.']);
             }
-            $price = $variant['price_minor'] ?? $product->price_minor;
+            // Wholesale quantity counts every option of the same product together.
+            $together = (int) collect($lines)->where('product_id', $product->id)->sum('quantity');
+            $retail = (int) ($variant['price_minor'] ?? $product->price_minor);
+            $price = Wholesale::price($product, $retail, $together, $customer, $public);
+            if ($rate) {
+                $local = Selling::price($product, $variant ? $key : null, $order->currency, $rate);
+                $price = $price < $retail ? min($local, Fx::convert($price, $rate)) : $local;
+            }
             $taken = $this->inventory->change($product, $variant ? $key : null, -$qty, 'order', $order->reference, $order->id);
             $order->items()->create(['product_id' => $product->id, 'name' => $product->name, 'variant' => $variant['name'] ?? null, 'variant_key' => $variant ? $key : null, 'type' => $product->type, 'price_minor' => $price, 'quantity' => $qty, 'stock_taken' => $taken]);
             $subtotal += $price * $qty;
@@ -128,16 +220,21 @@ class OrderService
         $discount = null;
         if ($code) {
             $discount = Discount::where('code', Str::upper(trim($code)))->lockForUpdate()->first();
-            if (! $discount || ! $discount->usable($subtotal)) {
+            // Discount amounts and minimums are written in the shop's currency.
+            $inShop = $rate ? (int) round($subtotal / $rate) : $subtotal;
+            if (! $discount || ! $discount->usable($inShop)) {
                 throw ValidationException::withMessages(['discount_code' => 'That discount code cannot be used on this order.']);
             }
-            $off = $discount->amountOff($subtotal);
+            $off = $rate && $discount->type !== 'percent' ? min($subtotal, Fx::convert($discount->amountOff($inShop), $rate)) : $discount->amountOff($subtotal);
             $discount->increment('used');
         }
-        $business = Business::findOrFail($order->business_id);
         // Only things that must be delivered carry a delivery fee.
         $physical = $order->items()->get()->contains(fn ($i) => $i->components ? collect($i->components)->contains('type', '!=', 'digital') : $i->type !== 'digital');
         $delivery = $physical ? DeliveryZones::pick($business->zones(), $customer->country, $zone) : null;
+        if ($rate && $delivery) {
+            $delivery['fee_minor'] = Fx::convert($delivery['fee_minor'], $rate);
+            $delivery['free_over_minor'] = $delivery['free_over_minor'] === null ? null : Fx::convert($delivery['free_over_minor'], $rate);
+        }
         $free = $delivery && ($discount?->type === 'shipping' || ($delivery['free_over_minor'] !== null && $subtotal - $off >= $delivery['free_over_minor']));
         $shipping = $delivery && ! $free ? $delivery['fee_minor'] : 0;
 

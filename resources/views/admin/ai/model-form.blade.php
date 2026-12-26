@@ -8,8 +8,8 @@
   <div class="col-md-4"><label class="form-label" for="model-{{ $uid }}">Model ID</label><input class="form-control" id="model-{{ $uid }}" name="model" value="{{ $val('model') }}" required maxlength="150" placeholder="e.g. claude-sonnet-5-6">
     <div class="form-text">Copy it exactly from the company's model list.</div></div>
   <div class="col-md-4"><label class="form-label" for="name-{{ $uid }}">Your name for it</label><input class="form-control" id="name-{{ $uid }}" name="name" value="{{ $val('name') }}" required maxlength="60" placeholder="e.g. Fast helper"></div>
-  <div class="col-md-6"><label class="form-label" for="key-{{ $uid }}">API key</label><input class="form-control" id="key-{{ $uid }}" name="key" type="password" autocomplete="new-password" maxlength="500" @required(! $edit)>
-    @if ($edit)<div class="form-text">Leave empty to keep the saved key.</div>@endif</div>
+  <div class="col-md-6"><label class="form-label" for="key-{{ $uid }}">API key</label><input class="form-control" id="key-{{ $uid }}" name="key" type="password" autocomplete="new-password" maxlength="500" >
+    <div class="form-text">Leave empty to use the company key{{ $edit ? ' or keep this model’s own' : '' }}.</div></div>
   <div class="col-md-6"><label class="form-label" for="base-{{ $uid }}">API address (only for "Other")</label><input class="form-control" id="base-{{ $uid }}" name="base_url" type="url" value="{{ $val('base_url') }}" placeholder="https://api.example.com/v1"></div>
   <div class="col-md-4"><label class="form-label" for="kind-{{ $uid }}">What it does</label>
     <select class="form-select" id="kind-{{ $uid }}" name="kind" required>@foreach ($kinds as $k => [$label, $per])<option value="{{ $k }}" @selected($val('kind', 'chat') === $k)>{{ $label }} (priced per {{ $per }})</option>@endforeach</select></div>

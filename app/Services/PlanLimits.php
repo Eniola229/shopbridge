@@ -42,9 +42,9 @@ class PlanLimits
     /** Why this shop's plan does not allow a platform (channel_* feature), or null when it does. */
     public function platformBlock(string $businessId, string $channel): ?string
     {
-        $state = $this->features->for('channel_'.$channel, $businessId);
+        $state = $this->features->for($channel === 'web' ? 'web_chat' : 'channel_'.$channel, $businessId);
 
-        return $state['enabled'] ? null : ($state['message'] ?? 'Your plan does not include '.\App\Services\Channels\Channels::NAMES[$channel].'. Upgrade your plan to use it.');
+        return $state['enabled'] ? null : ($state['message'] ?? 'Your plan does not include '.\App\Services\Channels\Channels::name($channel).'. Upgrade your plan to use it.');
     }
 
     /** Why a new connection may not start: platform not in the plan, or the connected channels limit is reached. */
@@ -57,7 +57,7 @@ class PlanLimits
         if (! $state['enabled']) {
             return $state['message'] ?? 'Your plan does not include connected channels. Upgrade your plan to use them.';
         }
-        $used = DB::table('channel_connections')->where('business_id', $businessId)->where('status', '!=', 'disconnected')->where('channel', '!=', $channel)->count();
+        $used = DB::table('channel_connections')->where('business_id', $businessId)->where('status', '!=', 'disconnected')->whereNotIn('channel', [$channel, 'web'])->count();
 
         return $state['limit'] !== null && $used >= $state['limit'] ? 'You have reached your plan’s limit of '.$state['limit'].' connected channels. Upgrade your plan or disconnect one.' : null;
     }

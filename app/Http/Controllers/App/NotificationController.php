@@ -23,11 +23,19 @@ class NotificationController extends Controller
     {
         $n = $this->mine()->where('id', $notice)->first();
         abort_unless($n, 404);
-        $this->mine()->where('id', $notice)->update(['read_at' => $n->read_at ?? now(), 'clicked_at' => $n->clicked_at ?? now()]);
+        $this->mine()->where('id', $notice)->update(['read_at' => $n->read_at ?? now(), 'clicked_at' => $n->clicked_at ?? now(), 'popup_seen_at' => $n->popup_seen_at ?? now()]);
         // Only our own pages: an absolute link from a broadcast must still be https.
         $url = $n->url && (str_starts_with($n->url, '/') && ! str_starts_with($n->url, '//') || str_starts_with($n->url, 'https://')) ? $n->url : null;
 
         return $url ? redirect()->to($url) : back();
+    }
+
+    /** The person closed the pop-up, so it does not show again. */
+    public function seen(string $notice)
+    {
+        $this->mine()->where('id', $notice)->whereNull('popup_seen_at')->update(['popup_seen_at' => now(), 'read_at' => now()]);
+
+        return response()->json(['ok' => true]);
     }
 
     public function readAll()

@@ -36,6 +36,15 @@ class Invoices
             'period_start' => $date($payment['invoice']['period_start'] ?? null), 'period_end' => $date($payment['invoice']['period_end'] ?? null), 'paid_at' => now(),
         ]);
         if ($new && $user = User::find($sub->user_id)) {
+            if ($amount > 0) {
+                $money = ['value' => $amount / 100, 'currency' => $payment['currency'] ?? 'USD'];
+                $first = DB::table('billing_invoices')->where('business_id', $sub->business_id)->where('amount_minor', '>', 0)->count() === 1;
+                // Renewals are reported from the server only.
+                \App\Services\Tracking\Tracking::event('purchase', $user, $money, 'purchase-'.$chargeId, $first);
+                if ($first) {
+                    \App\Services\Tracking\Tracking::event('subscription_started', $user, $money, 'subscribe-'.$chargeId);
+                }
+            }
             Mail::to($user->email)->queue(new BillingMail($user->name, 'Payment received', 'We received '.($payment['currency'] ?? 'USD').' '.number_format($amount / 100, 2).' for your subscription. The invoice is on your Billing page.'));
         }
     }
