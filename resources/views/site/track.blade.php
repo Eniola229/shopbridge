@@ -14,6 +14,7 @@
 .tk .pz-textarea{min-height:110px;resize:vertical}
 .tk .pz-btn{width:100%}
 </style>
+@include('partials.shop-brand')
 </head>
 <body>
 <main class="pz-lost"><div>
@@ -48,5 +49,6 @@
     @endif
   @endif
 </div></main>
+@include('partials.powered-by')
 </body>
 </html>

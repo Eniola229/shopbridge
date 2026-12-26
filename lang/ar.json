@@ -81,5 +81,10 @@
  "Save the file": "احفظ الملف",
  "Download": "تنزيل",
  "Downloads left: :n": "التنزيلات المتبقية: :n",
- "This link has expired. Ask :shop to send a new one.": "انتهت صلاحية الرابط. اطلب رابطًا جديدًا من :shop."
+ "This link has expired. Ask :shop to send a new one.": "انتهت صلاحية الرابط. اطلب رابطًا جديدًا من :shop.",
+ "Search products": "ابحث عن المنتجات",
+ "Add to cart": "أضف إلى السلة",
+ "Your cart": "سلتك",
+ "Your cart is empty.": "سلتك فارغة.",
+ "Subtotal": "المجموع الفرعي"
 }

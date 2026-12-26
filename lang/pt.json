@@ -81,5 +81,10 @@
  "Save the file": "Guardar o ficheiro",
  "Download": "Transferir",
  "Downloads left: :n": "Transferências restantes: :n",
- "This link has expired. Ask :shop to send a new one.": "O link expirou. Peça um novo a :shop."
+ "This link has expired. Ask :shop to send a new one.": "O link expirou. Peça um novo a :shop.",
+ "Search products": "Pesquisar produtos",
+ "Add to cart": "Adicionar ao carrinho",
+ "Your cart": "O seu carrinho",
+ "Your cart is empty.": "O seu carrinho está vazio.",
+ "Subtotal": "Subtotal"
 }

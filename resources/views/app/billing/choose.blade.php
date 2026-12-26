@@ -11,7 +11,7 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Choose your plan | {{ $brand }}</title>
 <link rel="icon" href="{{ \App\Support\Brand::favicon() ?: 'data:,' }}">
-<link rel="stylesheet" href="{{ asset('css/tokens.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/marketing.css') }}?v=4"><link rel="stylesheet" href="{{ asset('css/pz-delight.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/pricing.css') }}?v=3"><link rel="stylesheet" href="{{ asset('css/choose.css') }}?v=1">
+<link rel="stylesheet" href="{{ asset('css/tokens.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/marketing.css') }}?v=4"><link rel="stylesheet" href="{{ asset('css/pz-delight.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/pricing.css') }}?v=4"><link rel="stylesheet" href="{{ asset('css/choose.css') }}?v=1">
 <script>try{var t=localStorage.getItem('pagezo_color_mode')||localStorage.getItem('pz_theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t)}}catch(e){}</script>
 </head>
 <body class="ch">

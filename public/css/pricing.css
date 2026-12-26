@@ -116,3 +116,10 @@
 .sp-toggle>summary::-webkit-details-marker{display:none}
 .sp-toggle>summary::after{content:"";display:inline-block;width:10px;height:10px;margin-bottom:12px;border:solid var(--pz-coral);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
 .sp-toggle[open]>summary::after{transform:rotate(225deg)}
+
+/* support.css (chat widget) reuses .sp-cards, .sp-card and .sp-icon; these keep the pricing layout. */
+.sp .sp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:22px;padding:0}
+.sp .sp-card{gap:0;min-width:0;margin-top:0;color:var(--sp-fg)}
+.sp .sp-icon{display:grid;place-items:center}
+.sp .sp-amount strong,.sp.is-local .sp-amount strong{font-size:2.1rem}
+.sp .sp-action{margin-top:auto;padding-top:18px}

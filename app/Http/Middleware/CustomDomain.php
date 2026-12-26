@@ -35,8 +35,10 @@ class CustomDomain
         abort_unless($request->path() === '/' || $request->is('shop/'.$business, 'shop/'.$business.'/*', 'track/'.$business, 'track/'.$business.'/*', 'pay/*', 'chat/'.$business, 'chat/'.$business.'/*'), 404);
         $request->attributes->set('custom_shop', $business);
         config(['session.domain' => null]);
-        URL::forceRootUrl('https://'.$host);
-        URL::forceScheme('https');
+        // Keeps the port and http on a local computer; https wherever the site is set to https.
+        $scheme = $request->isSecure() || config('shopbridge.scheme') === 'https' ? 'https' : 'http';
+        URL::forceRootUrl($scheme.'://'.$request->getHttpHost());
+        URL::forceScheme($scheme);
 
         return $next($request);
     }

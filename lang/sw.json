@@ -81,5 +81,10 @@
  "Save the file": "Hifadhi faili",
  "Download": "Pakua",
  "Downloads left: :n": "Upakuaji uliobaki: :n",
- "This link has expired. Ask :shop to send a new one.": "Kiungo kimeisha muda. Omba :shop atume kipya."
+ "This link has expired. Ask :shop to send a new one.": "Kiungo kimeisha muda. Omba :shop atume kipya.",
+ "Search products": "Tafuta bidhaa",
+ "Add to cart": "Ongeza kwenye kikapu",
+ "Your cart": "Kikapu chako",
+ "Your cart is empty.": "Kikapu chako ni tupu.",
+ "Subtotal": "Jumla ndogo"
 }

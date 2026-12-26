@@ -77,7 +77,7 @@ class VideoController extends Controller
 
         return view('app.studio.video', ['p' => $p, 'scenes' => $p->scenes, 'rules' => $rules,
             'used' => $limits->used($b->id, 'video_seconds_per_month'), 'limit' => $limit,
-            'voice' => $limits->limit('voice', $b->id) !== 0 && \App\Services\Ai\Models::forTask('voiceover'),
+            'voice' => $limits->limit('voice', $b->id) !== 0 && \App\Services\Ai\Models::forTask('voiceover') && \App\Services\Ai\Models::forTask('video_audio'),
             'captions' => (bool) \App\Services\Ai\Models::forTask('video_captions')]);
     }
 

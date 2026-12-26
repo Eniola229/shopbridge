@@ -1,5 +1,5 @@
 @extends('layouts.site')
-@push('head')<link rel="stylesheet" href="{{ asset('css/pricing.css') }}?v=3">@endpush
+@push('head')<link rel="stylesheet" href="{{ asset('css/pricing.css') }}?v=4">@endpush
 @push('scripts')<script src="{{ asset('js/pricing.js') }}?v=2" defer></script>@endpush
 @section('content')
 @include('partials.page-media', ['key' => 'pricing.hero', 'label' => 'Pricing'])

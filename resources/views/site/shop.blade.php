@@ -3,56 +3,88 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>{{ __('Order') }} | {{ $shop->name }}</title>
-<link rel="stylesheet" href="{{ asset('css/tokens.css') }}?v=2"><link rel="stylesheet" href="{{ asset('css/marketing.css') }}">
+<title>{{ $shop->name }}</title>
+<link rel="stylesheet" href="{{ asset('css/tokens.css') }}?v=2">
+@include('partials.shop-brand')
 </head>
 <body>
-<main class="pz-lost"><div>
-  <h1>{{ $shop->name }}</h1>
+<header class="sx-nav">
+  <a class="sx-brand" href="#top">
+    @if ($shop->logo_key)<img src="{{ \App\Services\Ai\Media\MediaPipeline::url($shop->logo_key) }}" alt="">@else<span>{{ mb_strtoupper(mb_substr($shop->name, 0, 1)) }}</span>@endif
+    <strong>{{ $shop->name }}</strong>
+  </a>
+  <input type="search" id="sx-search" placeholder="{{ __('Search products') }}" aria-label="{{ __('Search products') }}">
   @if (count($currencies) > 1 || count($languages) > 1)
-    <form method="GET" action="{{ route('shop.show', $shop->id) }}">
+    <form class="sx-pick" method="GET" action="{{ route('shop.show', $shop->id) }}">
       @if (request('table'))<input type="hidden" name="table" value="{{ request('table') }}">@endif
-      @if (count($languages) > 1)<select name="lang" aria-label="{{ __('Language') }}">@foreach ($languages as $l)<option value="{{ $l }}" @selected($l === $lang)>{{ \App\Services\Commerce\Selling::LANGUAGES[$l] }}</option>@endforeach</select>@endif
-      @if (count($currencies) > 1)<select name="currency" aria-label="{{ __('Currency') }}">@foreach ($currencies as $c)<option value="{{ $c }}" @selected($c === $currency)>{{ $c }}</option>@endforeach</select>@endif
-      <button class="pz-btn">{{ __('Show') }}</button>
+      @if (count($languages) > 1)<select name="lang" aria-label="{{ __('Language') }}" onchange="this.form.submit()">@foreach ($languages as $l)<option value="{{ $l }}" @selected($l === $lang)>{{ \App\Services\Commerce\Selling::LANGUAGES[$l] }}</option>@endforeach</select>@endif
+      @if (count($currencies) > 1)<select name="currency" aria-label="{{ __('Currency') }}" onchange="this.form.submit()">@foreach ($currencies as $c)<option value="{{ $c }}" @selected($c === $currency)>{{ $c }}</option>@endforeach</select>@endif
     </form>
   @endif
+  @if ($canOrder)<a class="sx-cart" href="#cart" aria-label="{{ __('Your cart') }}">🛒 <b id="sx-count">0</b></a>@endif
+</header>
+<section class="sx-hero" id="top">
+  <h1>{{ $shop->name }}</h1>
   @if ($description = $text['description'] ?? $shop->description)<p>{{ $description }}</p>@endif
-  @if (session('done'))<p role="status">{{ session('done') }}</p>@endif
-  @if ($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
+</section>
+<main class="sx">
+  @if (session('done'))<p class="sx-msg" role="status">{{ session('done') }}</p>@endif
+  @if ($errors->any())<p class="sx-msg sx-bad" role="alert">{{ $errors->first() }}</p>@endif
   <form method="POST" action="{{ route('shop.order', $shop->id) }}">@csrf
     <input type="hidden" name="table" value="{{ old('table', request('table')) }}">
     <input type="hidden" name="currency" value="{{ $currency }}"><input type="hidden" name="lang" value="{{ $lang }}">
+    <div class="sx-grid">
     @forelse ($products as $p)
       @foreach ($p->variants ?: [null] as $v)
         @php
           $key = $v ? \App\Http\Controllers\ShopController::variantKey($v) : null;
           $field = $p->id.($v ? '|'.$key : '');
           $tr = $translated[$p->id] ?? [];
-          $name = ($tr['name'] ?? null) ?: $p->name;
-          $option = $v ? ($tr['options'][$key] ?? $v['name'] ?? '') : '';
+          $name = (($tr['name'] ?? null) ?: $p->name).($v ? ' ('.($tr['options'][$key] ?? $v['name'] ?? '').')' : '');
           $amount = $rate ? \App\Services\Commerce\Selling::price($p, $key, $currency, $rate) : ($v['price_minor'] ?? $p->price_minor);
-          $bulkPrice = $rate ? (int) round($p->wholesale_price_minor * $rate) : $p->wholesale_price_minor;
+          $bulk = $rate ? (int) round($p->wholesale_price_minor * $rate) : $p->wholesale_price_minor;
+          $many = $wholesale && $p->wholesale_price_minor && ! $p->wholesale_approved_only;
         @endphp
-        @if ($loop->first && $p->imageUrl())<img src="{{ $p->imageUrl() }}" alt="{{ $name }}" loading="lazy" style="max-width:100%;width:240px;border-radius:12px">@endif
-        @if ($loop->first && ($about = ($tr['description'] ?? null) ?: $p->description))<p><small>{{ \Illuminate\Support\Str::limit($about, 300) }}</small></p>@endif
-        <p><label>{{ $name }}{{ $v ? ' ('.$option.')' : '' }}, {{ $currency }} {{ number_format($amount / 100, 2) }}
-          @if ($canOrder)<input type="number" name="q[{{ $field }}]" min="0" max="{{ $wholesale && $p->wholesale_price_minor && ! $p->wholesale_approved_only ? 1000 : 20 }}" value="{{ old('q')[$field] ?? 0 }}" style="width:5rem">@endif</label>
-          @if ($loop->first && $wholesale && $p->wholesale_price_minor && ! $p->wholesale_approved_only)<br><small>{{ __(':qty or more: :price each', ['qty' => $p->wholesale_min_qty, 'price' => $currency.' '.number_format($bulkPrice / 100, 2)]) }}</small>@endif</p>
+        <article class="sx-card" data-name="{{ $name }}" data-price="{{ $amount }}">
+          <div class="sx-photo">@if ($p->imageUrl())<img src="{{ $p->imageUrl() }}" alt="{{ $name }}" loading="lazy">@else<span>🛍️</span>@endif</div>
+          <div class="sx-info">
+            <h3>{{ $name }}</h3>
+            @if ($about = ($tr['description'] ?? null) ?: $p->description)<p class="sx-about">{{ \Illuminate\Support\Str::limit($about, 140) }}</p>@endif
+            <p class="sx-price">{{ $currency }} {{ number_format($amount / 100, 2) }}</p>
+            @if ($many)<small>{{ __(':qty or more: :price each', ['qty' => $p->wholesale_min_qty, 'price' => $currency.' '.number_format($bulk / 100, 2)]) }}</small>@endif
+            @if ($canOrder)
+              <div class="sx-qty">
+                <button type="button" data-step="-1" aria-label="-">−</button>
+                <input type="number" name="q[{{ $field }}]" min="0" max="{{ $many ? 1000 : 20 }}" value="{{ old('q')[$field] ?? 0 }}" aria-label="{{ __('Quantity') }}">
+                <button type="button" data-step="1" aria-label="+">+</button>
+              </div>
+              <button type="button" class="sx-add" data-step="1">{{ __('Add to cart') }}</button>
+            @endif
+          </div>
+        </article>
       @endforeach
     @empty
-      <p>{{ __('Nothing is on sale yet.') }}</p>
+      <div class="sx-empty"><span>🛍️</span><p>{{ __('Nothing is on sale yet.') }}</p></div>
     @endforelse
-    @if ($canOrder)
-    <p><input name="name" value="{{ old('name') }}" placeholder="{{ __('Your name') }}" aria-label="{{ __('Your name') }}" required></p>
-    <p><input type="email" name="email" value="{{ old('email') }}" placeholder="{{ __('Email') }}" aria-label="{{ __('Email') }}" required></p>
-    <p><input name="phone" value="{{ old('phone') }}" placeholder="{{ __('Phone') }}" aria-label="{{ __('Phone') }}"></p>
-    <p><input name="country" value="{{ old('country') }}" maxlength="2" placeholder="{{ __('Country code, for example NG') }}" aria-label="{{ __('Country code') }}" required></p>
-    <p><input name="code" value="{{ old('code') }}" maxlength="40" placeholder="{{ __('Discount code (optional)') }}" aria-label="{{ __('Discount code (optional)') }}"></p>
-    @if ($giftCards)<p><input name="gift_card" value="{{ old('gift_card') }}" maxlength="20" placeholder="{{ __('Gift card code (optional)') }}" aria-label="{{ __('Gift card code') }}"></p>@endif
-    <button class="pz-btn pz-btn-primary pz-btn-lg">{{ __('Place order') }}</button>
+    </div>
+    @if ($canOrder && $products->isNotEmpty())
+    <section class="sx-box" id="cart">
+      <h2>{{ __('Your cart') }}</h2>
+      <ul id="sx-lines" data-empty="{{ __('Your cart is empty.') }}"></ul>
+      <p class="sx-total">{{ __('Subtotal') }}: <b>{{ $currency }} <span id="sx-sum">0.00</span></b></p>
+      <div class="sx-fields">
+        <input name="name" value="{{ old('name') }}" placeholder="{{ __('Your name') }}" aria-label="{{ __('Your name') }}" required>
+        <input type="email" name="email" value="{{ old('email') }}" placeholder="{{ __('Email') }}" aria-label="{{ __('Email') }}" required>
+        <input name="phone" value="{{ old('phone') }}" placeholder="{{ __('Phone') }}" aria-label="{{ __('Phone') }}">
+        <input name="country" value="{{ old('country') }}" maxlength="2" placeholder="{{ __('Country code, for example NG') }}" aria-label="{{ __('Country code') }}" required>
+        <input name="code" value="{{ old('code') }}" maxlength="40" placeholder="{{ __('Discount code (optional)') }}" aria-label="{{ __('Discount code (optional)') }}">
+        @if ($giftCards)<input name="gift_card" value="{{ old('gift_card') }}" maxlength="20" placeholder="{{ __('Gift card code (optional)') }}" aria-label="{{ __('Gift card code') }}">@endif
+      </div>
+      <button class="sx-add">{{ __('Place order') }}</button>
+    </section>
     @endif
   </form>
+  <div class="sx-extras">
   @foreach ($soldOut as $p)
     <form method="POST" action="{{ route('shop.wait', $shop->id) }}">@csrf
       <input type="hidden" name="product_id" value="{{ $p->id }}"><input type="hidden" name="lang" value="{{ $lang }}">
@@ -80,12 +112,46 @@
       <button class="pz-btn pz-btn-primary">{{ __('Pay for gift card') }}</button>
     </form>
   @endif
+  </div>
+</main>
+<footer class="sx-foot">
+  <strong>{{ $shop->name }}</strong>
   @foreach (['Phone' => $shop->phone, 'Address' => $shop->address, 'Returns' => $text['return_policy'] ?? $shop->return_policy, 'Refunds' => $text['refund_policy'] ?? $shop->refund_policy] as $label => $value)
-    @if ($value)<p><strong>{{ __($label) }}:</strong> {{ $value }}</p>@endif
+    @if ($value)<p><b>{{ __($label) }}:</b> {{ $value }}</p>@endif
   @endforeach
-</div></main>
-@if (\App\Services\Commerce\Gate::allows($shop->id, 'web_chat') && \App\Models\ChannelConnection::where(['channel' => 'web', 'status' => 'active'])->exists())
-  <script src="{{ asset('js/chat-button.js') }}" data-chat="{{ route('chat.frame', ['business' => $shop->id, 'lang' => $lang]) }}" data-label="{{ __('Chat with us') }}"></script>
-@endif
+</footer>
+<script>
+(function () {
+  var cards = [].slice.call(document.querySelectorAll('.sx-card')), list = document.getElementById('sx-lines');
+  function draw() {
+    var count = 0, sum = 0;
+    if (list) list.textContent = '';
+    cards.forEach(function (c) {
+      var i = c.querySelector('input[type=number]'), n = i ? +i.value : 0;
+      if (!n) return;
+      count += n; sum += n * c.dataset.price;
+      if (list) { var li = document.createElement('li'); li.textContent = n + ' × ' + c.dataset.name; list.appendChild(li); }
+    });
+    if (list && !count) { var e = document.createElement('li'); e.textContent = list.dataset.empty; list.appendChild(e); }
+    var b = document.getElementById('sx-count'), t = document.getElementById('sx-sum');
+    if (b) b.textContent = count;
+    if (t) t.textContent = (sum / 100).toFixed(2);
+  }
+  cards.forEach(function (c) {
+    var i = c.querySelector('input[type=number]');
+    if (!i) return;
+    i.addEventListener('input', draw);
+    c.querySelectorAll('[data-step]').forEach(function (b) {
+      b.addEventListener('click', function () { i.value = Math.max(0, Math.min(+i.max, +i.value + +b.dataset.step)); draw(); });
+    });
+  });
+  document.getElementById('sx-search').addEventListener('input', function () {
+    var q = this.value.toLowerCase();
+    cards.forEach(function (c) { c.hidden = c.dataset.name.toLowerCase().indexOf(q) < 0; });
+  });
+  draw();
+})();
+</script>
+@include('partials.powered-by')
 </body>
 </html>
